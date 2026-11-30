@@ -98,6 +98,13 @@ export function DashboardShell({
         </nav>
         <div className="border-t border-white/10 p-3">
           <Link
+            href="/team"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-white/70 hover:bg-white/10"
+          >
+            <span>👥</span> Team
+          </Link>
+          <Link
             href="/branding"
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-white/70 hover:bg-white/10"

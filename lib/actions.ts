@@ -4,7 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query, queryOne, ensureSchema } from "./db";
 import { RECORD_TYPES, MAX_ATTACHMENT_BYTES } from "./recordTypes";
-import { verifyLogin, createSession, destroySession, requireSession, requireSessionEmail } from "./auth";
+import {
+  verifyLogin,
+  createSession,
+  destroySession,
+  requireSession,
+  requireSessionEmail,
+  listUsers,
+  createUserAccount,
+  deleteUserAccount,
+  setOwnPassword,
+} from "./auth";
 import { generateShareToken, resolveShareToken } from "./share";
 import { IMPORT_ENTITIES, coerceValue } from "./importConfig";
 
@@ -606,4 +616,60 @@ export async function confirmImportAction(entityKey: string, formData: FormData)
 
   revalidatePath(def.listPath);
   redirect(def.listPath);
+}
+
+// ---- Team / accounts ----
+
+export async function createTeamUserAction(formData: FormData): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  if (!email || !password) redirect("/team?error=missing_fields");
+  let newId: string;
+  try {
+    newId = await createUserAccount(email, password);
+  } catch {
+    redirect("/team?error=email_in_use");
+  }
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('user',$1,'create',$2,$3)", [
+    newId,
+    JSON.stringify({ email }),
+    actorEmail,
+  ]);
+  revalidatePath("/team");
+  redirect("/team");
+}
+
+export async function deleteTeamUserAction(id: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  try {
+    await deleteUserAccount(id);
+  } catch {
+    redirect("/team?error=last_account");
+  }
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('user',$1,'delete',$2)", [
+    id,
+    actorEmail,
+  ]);
+  revalidatePath("/team");
+  redirect("/team");
+}
+
+export async function setOwnPasswordAction(formData: FormData): Promise<void> {
+  const userId = await requireSession();
+  const actorEmail = await requireSessionEmail();
+  const password = String(formData.get("password") || "");
+  if (!password || password.length < 6) redirect("/team?error=password_too_short");
+  await setOwnPassword(userId, password);
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('user',$1,'password_change',$2)", [
+    userId,
+    actorEmail,
+  ]);
+  revalidatePath("/team");
+  redirect("/team");
+}
+
+export async function listTeamUsersForPage(): Promise<{ id: string; email: string; created_at: string }[]> {
+  await requireSession();
+  return listUsers();
 }

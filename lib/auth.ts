@@ -34,36 +34,27 @@ function hashPassword(password: string, salt: string): string {
   return crypto.scryptSync(password, salt, 64).toString("hex");
 }
 
-export async function ensureOwnerUser(): Promise<void> {
+// One-time bootstrap only. Multi-user accounts now exist (see the Team
+// page / createUserAction), so this must NOT keep syncing an arbitrary
+// row to OWNER_EMAIL/OWNER_PASSWORD on every login attempt once any user
+// exists — with more than one account, "LIMIT 1" is an arbitrary row, and
+// overwriting it to match stale env vars would silently lock someone out
+// or hijack their account. Real account management owns credentials now;
+// env vars only ever seed the very first account on a brand-new database.
+export async function ensureBootstrapUser(): Promise<void> {
   await ensureSchema();
+  const existing = await queryOne<{ count: string }>("SELECT count(*)::text FROM users");
+  if (existing && Number(existing.count) > 0) return;
   const email = process.env.OWNER_EMAIL?.toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !password) return; // nothing to seed yet; login will report no account
-
-  // Single-owner app: the OWNER_EMAIL/OWNER_PASSWORD env vars are the source
-  // of truth. Sync the one existing row to match them whenever they change,
-  // instead of only seeding once on an empty table.
-  const existing = await queryOne<{ id: string; email: string; password_hash: string }>(
-    "SELECT id, email, password_hash FROM users LIMIT 1"
-  );
-  if (existing) {
-    const [salt, hash] = existing.password_hash.split(":");
-    const candidate = hashPassword(password, salt);
-    const passwordMatches =
-      candidate.length === hash.length && crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(hash));
-    if (existing.email === email && passwordMatches) return;
-    const newSalt = crypto.randomBytes(16).toString("hex");
-    const newHash = `${newSalt}:${hashPassword(password, newSalt)}`;
-    await query("UPDATE users SET email=$1, password_hash=$2 WHERE id=$3", [email, newHash, existing.id]);
-    return;
-  }
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = `${salt}:${hashPassword(password, salt)}`;
   await query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email, hash]);
 }
 
 export async function verifyLogin(email: string, password: string): Promise<string | null> {
-  await ensureOwnerUser();
+  await ensureBootstrapUser();
   const user = await queryOne<{ id: string; password_hash: string }>(
     "SELECT id, password_hash FROM users WHERE email = $1",
     [email.toLowerCase()]
@@ -117,4 +108,37 @@ export async function requireSessionEmail(): Promise<string> {
   const userId = await requireSession();
   const row = await queryOne<{ email: string }>("SELECT email FROM users WHERE id = $1", [userId]);
   return row?.email || "owner";
+}
+
+// ---- Account management (multi-user) ----
+
+export async function listUsers(): Promise<{ id: string; email: string; created_at: string }[]> {
+  return query<{ id: string; email: string; created_at: string }>(
+    "SELECT id, email, created_at FROM users ORDER BY created_at ASC"
+  );
+}
+
+export async function createUserAccount(email: string, password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = `${salt}:${hashPassword(password, salt)}`;
+  const row = await queryOne<{ id: string }>(
+    "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id",
+    [email.toLowerCase(), hash]
+  );
+  if (!row) throw new Error("Failed to create account");
+  return row.id;
+}
+
+export async function deleteUserAccount(userId: string): Promise<void> {
+  const countRow = await queryOne<{ count: string }>("SELECT count(*)::text FROM users");
+  if (!countRow || Number(countRow.count) <= 1) {
+    throw new Error("Can't delete the last remaining account.");
+  }
+  await query("DELETE FROM users WHERE id = $1", [userId]);
+}
+
+export async function setOwnPassword(userId: string, password: string): Promise<void> {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = `${salt}:${hashPassword(password, salt)}`;
+  await query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, userId]);
 }
