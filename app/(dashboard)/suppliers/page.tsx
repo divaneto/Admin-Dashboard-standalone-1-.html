@@ -18,9 +18,14 @@ function SupplierFields({ defaults }: { defaults?: Record<string, string> }) {
   );
 }
 
-export default async function SuppliersPage() {
+export default async function SuppliersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await ensureSchema();
-  const suppliers = await query<{
+  const { q = "" } = await searchParams;
+  const allSuppliers = await query<{
     id: string;
     company_name: string;
     trade_category: string | null;
@@ -29,6 +34,16 @@ export default async function SuppliersPage() {
     phone: string | null;
     notes: string | null;
   }>("SELECT id, company_name, trade_category, contact_person, email, phone, notes FROM suppliers_trades ORDER BY company_name");
+
+  const needle = q.trim().toLowerCase();
+  const suppliers = needle
+    ? allSuppliers.filter(
+        (s) =>
+          s.company_name.toLowerCase().includes(needle) ||
+          (s.trade_category || "").toLowerCase().includes(needle) ||
+          (s.contact_person || "").toLowerCase().includes(needle)
+      )
+    : allSuppliers;
 
   return (
     <div className="space-y-4">
@@ -49,7 +64,9 @@ export default async function SuppliersPage() {
         </div>
       </div>
       <div className="card">
-        <input placeholder="Search suppliers & trades…" className="input mb-4 max-w-sm" disabled />
+        <form className="mb-4" action="/suppliers" method="get">
+          <input name="q" defaultValue={q} placeholder="Search suppliers & trades…" className="input max-w-sm" />
+        </form>
         {suppliers.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
             No records / Add a record or try another search.

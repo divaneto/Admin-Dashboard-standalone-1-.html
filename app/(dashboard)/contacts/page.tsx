@@ -18,9 +18,14 @@ function ContactFields({ defaults }: { defaults?: Record<string, string> }) {
   );
 }
 
-export default async function ContactsPage() {
+export default async function ContactsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await ensureSchema();
-  const contacts = await query<{
+  const { q = "" } = await searchParams;
+  const allContacts = await query<{
     id: string;
     name: string;
     company: string | null;
@@ -29,6 +34,16 @@ export default async function ContactsPage() {
     phone: string | null;
     notes: string | null;
   }>("SELECT id, name, company, role, email, phone, notes FROM contacts ORDER BY name");
+
+  const needle = q.trim().toLowerCase();
+  const contacts = needle
+    ? allContacts.filter(
+        (c) =>
+          c.name.toLowerCase().includes(needle) ||
+          (c.company || "").toLowerCase().includes(needle) ||
+          (c.email || "").toLowerCase().includes(needle)
+      )
+    : allContacts;
 
   return (
     <div className="space-y-4">
@@ -49,7 +64,9 @@ export default async function ContactsPage() {
         </div>
       </div>
       <div className="card">
-        <input placeholder="Search contacts…" className="input mb-4 max-w-sm" disabled />
+        <form className="mb-4" action="/contacts" method="get">
+          <input name="q" defaultValue={q} placeholder="Search contacts…" className="input max-w-sm" />
+        </form>
         {contacts.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
             No records / Add a record or try another search.

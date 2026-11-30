@@ -1,7 +1,12 @@
 import { ensureSchema } from "@/lib/db";
 import { GlobalRecordList } from "@/components/GlobalRecordList";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await ensureSchema();
-  return <GlobalRecordList typeKey="task" />;
+  const { q = "" } = await searchParams;
+  return <GlobalRecordList typeKey="task" q={q} />;
 }

@@ -8,14 +8,23 @@ import { EditRecordFlow } from "@/components/EditRecordFlow";
 import { DeleteButton } from "@/components/DeleteButton";
 import { deleteRecordAction } from "@/lib/actions";
 
-export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
+export async function GlobalRecordList({ typeKey, q = "" }: { typeKey: string; q?: string }) {
   const def = RECORD_TYPES[typeKey];
-  const rows = await query<Record<string, unknown>>(
+  const allRows = await query<Record<string, unknown>>(
     `SELECT r.*, p.project_name FROM ${def.table} r JOIN projects p ON p.id = r.project_id ORDER BY r.created_at DESC`
   );
   const projects = await query<{ id: string; project_name: string }>(
     "SELECT id, project_name FROM projects ORDER BY project_name"
   );
+
+  const needle = q.trim().toLowerCase();
+  const rows = needle
+    ? allRows.filter(
+        (r) =>
+          String(r[def.titleField] ?? "").toLowerCase().includes(needle) ||
+          String(r.project_name ?? "").toLowerCase().includes(needle)
+      )
+    : allRows;
 
   return (
     <div className="space-y-4">
@@ -33,7 +42,9 @@ export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
       </div>
 
       <div className="card">
-        <input placeholder={`Search ${def.label.toLowerCase()}s…`} className="input mb-4 max-w-sm" disabled />
+        <form className="mb-4" method="get">
+          <input name="q" defaultValue={q} placeholder={`Search ${def.label.toLowerCase()}s…`} className="input max-w-sm" />
+        </form>
         {rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
             No records / Add a record or try another search.
