@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUserId } from "@/lib/auth";
@@ -48,8 +49,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="flex min-h-screen">
       <aside className="flex w-64 flex-none flex-col bg-navy-950 text-white">
         <div className="flex items-center gap-2 px-5 pb-4 pt-6">
-          <div className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-amber-500 text-base">
-            🏠
+          <div className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-lg bg-white">
+            <Image src="/him-icon.svg" alt="H.I.M Construction" width={36} height={36} className="h-full w-full object-contain" />
           </div>
           <div>
             <div className="text-sm font-semibold leading-tight">{companyName}</div>

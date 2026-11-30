@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ensureSchema, query } from "@/lib/db";
 import { resolveShareToken } from "@/lib/share";
 import { submitShareRequestAction } from "@/lib/actions";
@@ -69,7 +70,9 @@ export default async function SharePage({
       <div className="bg-navy-950 px-4 py-8 text-white">
         <div className="mx-auto max-w-2xl">
           <div className="mb-1 flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-sm">🏠</div>
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white">
+              <Image src="/him-icon.svg" alt="H.I.M Construction" width={32} height={32} className="h-full w-full object-contain" />
+            </div>
             <span className="text-sm text-white/60">H.I.M Construction Ltd</span>
           </div>
           <h1 className="text-2xl font-bold">{project.project_name}</h1>

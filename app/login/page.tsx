@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { loginAction } from "@/lib/actions";
 
 export default async function LoginPage({
@@ -10,8 +11,8 @@ export default async function LoginPage({
     <div className="flex min-h-screen items-center justify-center bg-navy-950 px-4">
       <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow-lg">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-amber-500 text-xl text-white">
-            🏠
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-white shadow-sm">
+            <Image src="/him-icon.svg" alt="H.I.M Construction" width={48} height={48} className="h-full w-full object-contain" />
           </div>
           <h1 className="text-lg font-bold text-navy-950">H.I.M Construction Ltd</h1>
           <p className="text-sm text-gray-500">Project CRM</p>
