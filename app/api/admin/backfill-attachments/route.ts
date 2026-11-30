@@ -20,6 +20,17 @@ import { RECORD_TYPES } from "@/lib/recordTypes";
 export async function POST() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  try {
+    return await runBackfill();
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : String(err), stack: err instanceof Error ? err.stack : undefined },
+      { status: 500 }
+    );
+  }
+}
+
+async function runBackfill() {
   await ensureSchema();
 
   const results: Record<string, number> = {};
