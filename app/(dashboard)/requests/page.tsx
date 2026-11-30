@@ -22,7 +22,7 @@ export default async function RequestsPage() {
     has_photo: boolean;
   }>(
     `SELECT r.id, r.project_id, p.project_name, l.label AS share_label, r.requester_name, r.requester_email,
-            r.message, r.status, r.created_at, (r.photo_data IS NOT NULL) AS has_photo
+            r.message, r.status, r.created_at, (r.photo_data IS NOT NULL OR r.photo_url IS NOT NULL) AS has_photo
      FROM project_requests r
      JOIN projects p ON p.id = r.project_id
      LEFT JOIN project_share_links l ON l.id = r.share_link_id

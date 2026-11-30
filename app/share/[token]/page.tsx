@@ -43,7 +43,7 @@ export default async function SharePage({
     location_caption: string | null;
     has_attachment: boolean;
   }>(
-    `SELECT id, title, taken_on, location_caption, (attachment_data IS NOT NULL) AS has_attachment
+    `SELECT id, title, taken_on, location_caption, (attachment_data IS NOT NULL OR attachment_url IS NOT NULL) AS has_attachment
      FROM site_photos WHERE project_id = $1 ORDER BY created_at DESC`,
     [project.id]
   );

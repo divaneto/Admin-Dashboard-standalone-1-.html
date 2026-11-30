@@ -16,16 +16,19 @@ export async function GET(
   if (!resolved) return new NextResponse("Not found", { status: 404 });
 
   const row = await queryOne<{
+    attachment_url: string | null;
     attachment_data: Buffer | null;
     attachment_mime: string | null;
     attachment_name: string | null;
   }>(
-    "SELECT attachment_data, attachment_mime, attachment_name FROM site_photos WHERE id = $1 AND project_id = $2",
+    "SELECT attachment_url, attachment_data, attachment_mime, attachment_name FROM site_photos WHERE id = $1 AND project_id = $2",
     [id, resolved.project.id]
   );
-  if (!row || !row.attachment_data) return new NextResponse("Not found", { status: 404 });
+  if (!row || (!row.attachment_url && !row.attachment_data)) return new NextResponse("Not found", { status: 404 });
 
-  return new NextResponse(new Uint8Array(row.attachment_data), {
+  if (row.attachment_url) return NextResponse.redirect(row.attachment_url);
+
+  return new NextResponse(new Uint8Array(row.attachment_data!), {
     headers: {
       "Content-Type": row.attachment_mime || "application/octet-stream",
       "Content-Disposition": `inline; filename="${(row.attachment_name || "photo").replace(/"/g, "")}"`,

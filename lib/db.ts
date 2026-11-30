@@ -40,11 +40,21 @@ export async function queryOne<T extends QueryResultRow = QueryResultRow>(
 
 let migrated = false;
 
+// Runs every *.sql file in migrations/, in filename order (001_, 002_, ...).
+// Every statement in every migration file is written to be idempotent
+// (CREATE TABLE IF NOT EXISTS, ADD COLUMN IF NOT EXISTS, INSERT ... WHERE
+// NOT EXISTS / ON CONFLICT DO NOTHING) because this runs on every cold
+// start, against whichever database the running deployment is configured
+// for — there is no separate migration-runner step.
 export async function ensureSchema(): Promise<void> {
   if (migrated) return;
   const fs = await import("fs/promises");
   const path = await import("path");
-  const sql = await fs.readFile(path.join(process.cwd(), "migrations", "001_init.sql"), "utf8");
-  await getPool().query(sql);
+  const dir = path.join(process.cwd(), "migrations");
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  for (const file of files) {
+    const sql = await fs.readFile(path.join(dir, file), "utf8");
+    await getPool().query(sql);
+  }
   migrated = true;
 }

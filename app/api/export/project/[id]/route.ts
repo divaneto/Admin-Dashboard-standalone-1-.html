@@ -52,8 +52,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     if (def.hasAttachment) {
       for (const row of rows) {
-        const data = row.attachment_data as Buffer | null;
         const name = row.attachment_name as string | null;
+        let data = row.attachment_data as Buffer | null;
+        const url = row.attachment_url as string | null;
+        // Bytea rows are pre-migration (served straight from this row);
+        // Blob rows have no bytea left, so fetch the file to bundle it.
+        if (!data && url) {
+          try {
+            const res = await fetch(url);
+            if (res.ok) data = Buffer.from(await res.arrayBuffer());
+          } catch {
+            // leave data null — this attachment is skipped below, not fatal to the export
+          }
+        }
         if (data && name) {
           attachmentCount++;
           const safeName = `${def.table}/${String(row.id).slice(0, 8)}-${name.replace(/[/\\]/g, "_")}`;

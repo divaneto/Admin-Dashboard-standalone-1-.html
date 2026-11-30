@@ -17,6 +17,7 @@ import {
 } from "./auth";
 import { generateShareToken, resolveShareToken } from "./share";
 import { IMPORT_ENTITIES, coerceValue } from "./importConfig";
+import { uploadToBlob } from "./blob";
 
 const MAX_REQUEST_PHOTO_BYTES = 8 * 1024 * 1024;
 
@@ -157,8 +158,14 @@ export async function createRecordAction(typeKey: string, formData: FormData): P
     if (file) {
       if (file.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachment exceeds 25 MB limit");
       const buf = Buffer.from(await file.arrayBuffer());
-      columns.push("attachment_name", "attachment_mime", "attachment_data");
-      values.push(file.name, file.type || "application/octet-stream", buf);
+      const mime = file.type || "application/octet-stream";
+      // Goes to Vercel Blob, not into the row as bytea — see migration
+      // 002_blob_storage.sql. attachment_name/mime are kept for display
+      // (link text, Content-Type on download) even though the bytes live
+      // in Blob now.
+      const url = await uploadToBlob(def.table, file.name, buf, mime);
+      columns.push("attachment_name", "attachment_mime", "attachment_url");
+      values.push(file.name, mime, url);
     }
   }
 
@@ -206,8 +213,10 @@ export async function updateRecordAction(
     if (file) {
       if (file.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachment exceeds 25 MB limit");
       const buf = Buffer.from(await file.arrayBuffer());
-      sets.push(`attachment_name = $${i++}`, `attachment_mime = $${i++}`, `attachment_data = $${i++}`);
-      values.push(file.name, file.type || "application/octet-stream", buf);
+      const mime = file.type || "application/octet-stream";
+      const url = await uploadToBlob(def.table, file.name, buf, mime);
+      sets.push(`attachment_name = $${i++}`, `attachment_mime = $${i++}`, `attachment_url = $${i++}`);
+      values.push(file.name, mime, url);
     }
   }
 
@@ -486,19 +495,20 @@ export async function submitShareRequestAction(token: string, formData: FormData
 
   let photoName: string | null = null;
   let photoMime: string | null = null;
-  let photoBuf: Buffer | null = null;
+  let photoUrl: string | null = null;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0) {
     if (photo.size > MAX_REQUEST_PHOTO_BYTES) throw new Error("Photo exceeds 8 MB limit");
-    photoBuf = Buffer.from(await photo.arrayBuffer());
+    const buf = Buffer.from(await photo.arrayBuffer());
     photoName = photo.name;
     photoMime = photo.type || "application/octet-stream";
+    photoUrl = await uploadToBlob("project_requests", photoName, buf, photoMime);
   }
 
   const row = await queryOne<{ id: string }>(
-    `INSERT INTO project_requests (project_id, share_link_id, requester_name, requester_email, message, photo_name, photo_mime, photo_data)
+    `INSERT INTO project_requests (project_id, share_link_id, requester_name, requester_email, message, photo_name, photo_mime, photo_url)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [resolved.project.id, resolved.linkId, resolved.recipientName, resolved.recipientEmail, message, photoName, photoMime, photoBuf]
+    [resolved.project.id, resolved.linkId, resolved.recipientName, resolved.recipientEmail, message, photoName, photoMime, photoUrl]
   );
   await query(
     "INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('request',$1,'create',$2,$3)",
@@ -522,19 +532,20 @@ export async function createManualRequestAction(formData: FormData): Promise<voi
 
   let photoName: string | null = null;
   let photoMime: string | null = null;
-  let photoBuf: Buffer | null = null;
+  let photoUrl: string | null = null;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0) {
     if (photo.size > MAX_REQUEST_PHOTO_BYTES) throw new Error("Photo exceeds 8 MB limit");
-    photoBuf = Buffer.from(await photo.arrayBuffer());
+    const buf = Buffer.from(await photo.arrayBuffer());
     photoName = photo.name;
     photoMime = photo.type || "application/octet-stream";
+    photoUrl = await uploadToBlob("project_requests", photoName, buf, photoMime);
   }
 
   const row = await queryOne<{ id: string }>(
-    `INSERT INTO project_requests (project_id, requester_name, requester_email, message, photo_name, photo_mime, photo_data)
+    `INSERT INTO project_requests (project_id, requester_name, requester_email, message, photo_name, photo_mime, photo_url)
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-    [projectId, actorEmail, actorEmail, message, photoName, photoMime, photoBuf]
+    [projectId, actorEmail, actorEmail, message, photoName, photoMime, photoUrl]
   );
   await query(
     "INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('request',$1,'create',$2,$3)",
@@ -562,9 +573,11 @@ export async function updateBrandingAction(formData: FormData): Promise<void> {
   if (logo instanceof File && logo.size > 0) {
     if (logo.size > MAX_ATTACHMENT_BYTES) throw new Error("Logo exceeds 25 MB limit");
     const buf = Buffer.from(await logo.arrayBuffer());
+    const mime = logo.type || "image/png";
+    const url = await uploadToBlob("company_branding", logo.name || "logo", buf, mime);
     await query(
-      "UPDATE company_branding SET company_name=$1, logo_mime=$2, logo_data=$3, updated_at=now() WHERE id=1",
-      [name, logo.type || "image/png", buf]
+      "UPDATE company_branding SET company_name=$1, logo_mime=$2, logo_url=$3, updated_at=now() WHERE id=1",
+      [name, mime, url]
     );
   } else {
     await query("UPDATE company_branding SET company_name=$1, updated_at=now() WHERE id=1", [name]);

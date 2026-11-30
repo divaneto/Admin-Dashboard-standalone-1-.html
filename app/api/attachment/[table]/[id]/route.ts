@@ -15,13 +15,23 @@ export async function GET(
   const { table, id } = await params;
   if (!ALLOWED_TABLES.has(table)) return new NextResponse("Not found", { status: 404 });
 
-  const row = await queryOne<{ attachment_data: Buffer | null; attachment_mime: string | null; attachment_name: string | null }>(
-    `SELECT attachment_data, attachment_mime, attachment_name FROM ${table} WHERE id = $1`,
+  const row = await queryOne<{
+    attachment_url: string | null;
+    attachment_data: Buffer | null;
+    attachment_mime: string | null;
+    attachment_name: string | null;
+  }>(
+    `SELECT attachment_url, attachment_data, attachment_mime, attachment_name FROM ${table} WHERE id = $1`,
     [id]
   );
-  if (!row || !row.attachment_data) return new NextResponse("Not found", { status: 404 });
+  if (!row || (!row.attachment_url && !row.attachment_data)) return new NextResponse("Not found", { status: 404 });
 
-  return new NextResponse(new Uint8Array(row.attachment_data), {
+  // Blob-backed row: redirect straight to Vercel Blob. Falls through to the
+  // legacy bytea-in-Postgres path below only for rows the backfill hasn't
+  // migrated yet.
+  if (row.attachment_url) return NextResponse.redirect(row.attachment_url);
+
+  return new NextResponse(new Uint8Array(row.attachment_data!), {
     headers: {
       "Content-Type": row.attachment_mime || "application/octet-stream",
       "Content-Disposition": `inline; filename="${(row.attachment_name || "attachment").replace(/"/g, "")}"`,

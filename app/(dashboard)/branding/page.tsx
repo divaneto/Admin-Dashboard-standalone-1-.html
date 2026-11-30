@@ -3,8 +3,8 @@ import { updateBrandingAction } from "@/lib/actions";
 
 export default async function BrandingPage() {
   await ensureSchema();
-  const branding = await queryOne<{ company_name: string; logo_mime: string | null }>(
-    "SELECT company_name, logo_mime FROM company_branding WHERE id=1"
+  const branding = await queryOne<{ company_name: string; logo_mime: string | null; logo_url: string | null }>(
+    "SELECT company_name, logo_mime, logo_url FROM company_branding WHERE id=1"
   );
 
   return (
@@ -18,7 +18,7 @@ export default async function BrandingPage() {
           </div>
           <div>
             <label className="label">Company logo</label>
-            {branding?.logo_mime ? (
+            {branding?.logo_mime || branding?.logo_url ? (
               <img src="/api/branding-logo" alt="Current logo" className="mb-2 h-12 w-12 rounded object-contain" />
             ) : null}
             <input name="logo" type="file" accept="image/*" className="input" />
