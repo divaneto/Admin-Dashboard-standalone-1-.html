@@ -36,14 +36,30 @@ function hashPassword(password: string, salt: string): string {
 
 export async function ensureOwnerUser(): Promise<void> {
   await ensureSchema();
-  const existing = await queryOne<{ count: string }>("SELECT count(*)::text FROM users");
-  if (existing && Number(existing.count) > 0) return;
-  const email = process.env.OWNER_EMAIL;
+  const email = process.env.OWNER_EMAIL?.toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !password) return; // nothing to seed yet; login will report no account
+
+  // Single-owner app: the OWNER_EMAIL/OWNER_PASSWORD env vars are the source
+  // of truth. Sync the one existing row to match them whenever they change,
+  // instead of only seeding once on an empty table.
+  const existing = await queryOne<{ id: string; email: string; password_hash: string }>(
+    "SELECT id, email, password_hash FROM users LIMIT 1"
+  );
+  if (existing) {
+    const [salt, hash] = existing.password_hash.split(":");
+    const candidate = hashPassword(password, salt);
+    const passwordMatches =
+      candidate.length === hash.length && crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(hash));
+    if (existing.email === email && passwordMatches) return;
+    const newSalt = crypto.randomBytes(16).toString("hex");
+    const newHash = `${newSalt}:${hashPassword(password, newSalt)}`;
+    await query("UPDATE users SET email=$1, password_hash=$2 WHERE id=$3", [email, newHash, existing.id]);
+    return;
+  }
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = `${salt}:${hashPassword(password, salt)}`;
-  await query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email.toLowerCase(), hash]);
+  await query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email, hash]);
 }
 
 export async function verifyLogin(email: string, password: string): Promise<string | null> {
