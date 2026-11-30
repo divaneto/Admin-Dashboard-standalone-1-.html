@@ -72,7 +72,8 @@ export default async function SuppliersPage({
             No records / Add a record or try another search.
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Company</th><th className="py-2">Trade</th><th className="py-2">Contact</th><th className="py-2">Email</th><th className="py-2">Phone</th><th className="py-2"></th>
@@ -113,6 +114,7 @@ export default async function SuppliersPage({
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>
