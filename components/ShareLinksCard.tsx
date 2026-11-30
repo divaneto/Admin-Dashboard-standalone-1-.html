@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ShareLinkRow {
   id: string;
@@ -22,10 +22,14 @@ export function ShareLinksCard({
   setRevokedAction: (linkId: string, projectId: string, revoked: boolean) => void | Promise<void>;
 }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Render the relative path on both server and first client paint, then
+  // upgrade to the full origin after mount — avoids a hydration mismatch
+  // from server/client disagreeing on window.location.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
 
   function shareUrl(token: string): string {
-    if (typeof window === "undefined") return `/share/${token}`;
-    return `${window.location.origin}/share/${token}`;
+    return `${origin}/share/${token}`;
   }
 
   async function copy(link: ShareLinkRow) {
