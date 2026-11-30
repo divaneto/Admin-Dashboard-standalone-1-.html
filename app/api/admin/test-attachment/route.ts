@@ -41,14 +41,55 @@ export async function POST(req: NextRequest) {
       [projectId, filename, mime, url]
     );
 
+    // Also exercise the site_photos and project_requests (photo_url) paths
+    // in the same disposable project — same uploadToBlob() call, different
+    // table/columns, same serving-route shape.
+    const photoContent = Buffer.from("fake jpeg bytes for blob-migration test\n");
+    const photoUrl = await uploadToBlob("site_photos", "test-photo.jpg", photoContent, "image/jpeg");
+    const sitePhoto = await queryOne<{ id: string }>(
+      `INSERT INTO site_photos (project_id, title, attachment_name, attachment_mime, attachment_url)
+       VALUES ($1,'Blob migration test photo',$2,$3,$4) RETURNING id`,
+      [projectId, "test-photo.jpg", "image/jpeg", photoUrl]
+    );
+
+    const requestPhotoUrl = await uploadToBlob("project_requests", "test-request-photo.jpg", photoContent, "image/jpeg");
+    const request = await queryOne<{ id: string }>(
+      `INSERT INTO project_requests (project_id, requester_name, requester_email, message, photo_name, photo_mime, photo_url)
+       VALUES ($1,'Blob migration test','test@example.com','Throwaway test request — safe to delete.',$2,$3,$4) RETURNING id`,
+      [projectId, "test-request-photo.jpg", "image/jpeg", requestPhotoUrl]
+    );
+
     return NextResponse.json({
       ok: true,
       projectId,
       projectName,
       documentId: doc?.id,
-      table: "documents",
-      attachmentUrl: url,
+      documentAttachmentUrl: url,
+      sitePhotoId: sitePhoto?.id,
+      sitePhotoAttachmentUrl: photoUrl,
+      requestId: request?.id,
+      requestPhotoUrl,
     });
+  }
+
+  if (action === "upload-test-logo") {
+    // Preview only in practice — see the final report for why this is
+    // never run against Production (no "remove logo" feature exists to
+    // cleanly revert it afterward). Only touches logo_mime/logo_url, never
+    // logo_data, so "revert-test-logo" below can put it back exactly.
+    const logoContent = Buffer.from("fake png bytes for blob-migration test\n");
+    const url = await uploadToBlob("company_branding", "test-logo.png", logoContent, "image/png");
+    await query("UPDATE company_branding SET logo_mime=$1, logo_url=$2, updated_at=now() WHERE id=1", ["image/png", url]);
+    return NextResponse.json({ ok: true, logoUrl: url });
+  }
+
+  if (action === "revert-test-logo") {
+    // Puts logo_url back to NULL so the row falls back to its original
+    // logo_data (untouched by "upload-test-logo") until the backfill
+    // route is run again to re-derive a fresh logo_url from those same
+    // original bytes.
+    await query("UPDATE company_branding SET logo_url = NULL WHERE id = 1");
+    return NextResponse.json({ ok: true });
   }
 
   if (action === "cleanup") {
