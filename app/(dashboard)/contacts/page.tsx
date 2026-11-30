@@ -2,6 +2,7 @@ import { ensureSchema, query } from "@/lib/db";
 import { ModalTrigger } from "@/components/Modal";
 import { createContactAction, updateContactAction, deleteContactAction } from "@/lib/actions";
 import { DeleteButton } from "@/components/DeleteButton";
+import { ImportButton } from "@/components/ImportButton";
 
 function ContactFields({ defaults }: { defaults?: Record<string, string> }) {
   const d = defaults || {};
@@ -38,6 +39,7 @@ export default async function ContactsPage() {
         </div>
         <div className="flex gap-2">
           <a href="/api/export/contacts" className="btn-secondary">⬇ Export CSV</a>
+          <ImportButton entity="contact" label="Import CSV" />
           <ModalTrigger buttonLabel="+ New record" title="New contact">
             <form action={createContactAction} className="space-y-4">
               <ContactFields />

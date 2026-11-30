@@ -2,6 +2,7 @@ import { ensureSchema, query } from "@/lib/db";
 import { ModalTrigger } from "@/components/Modal";
 import { createSupplierAction, updateSupplierAction, deleteSupplierAction } from "@/lib/actions";
 import { DeleteButton } from "@/components/DeleteButton";
+import { ImportButton } from "@/components/ImportButton";
 
 function SupplierFields({ defaults }: { defaults?: Record<string, string> }) {
   const d = defaults || {};
@@ -38,6 +39,7 @@ export default async function SuppliersPage() {
         </div>
         <div className="flex gap-2">
           <a href="/api/export/suppliers" className="btn-secondary">⬇ Export CSV</a>
+          <ImportButton entity="supplier" label="Import CSV" />
           <ModalTrigger buttonLabel="+ New subcontractor / supplier" title="New subcontractor / supplier">
             <form action={createSupplierAction} className="space-y-4">
               <SupplierFields />

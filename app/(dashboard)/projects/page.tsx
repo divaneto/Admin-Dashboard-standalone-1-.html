@@ -16,6 +16,7 @@ import {
 import { createProjectAction } from "@/lib/actions";
 import { ModalTrigger } from "@/components/Modal";
 import { ProjectFields } from "@/components/ProjectFields";
+import { ImportButton } from "@/components/ImportButton";
 
 type ProjectRow = {
   id: string;
@@ -131,6 +132,7 @@ export default async function ProjectsPage({
           </div>
           <div className="flex items-center gap-2">
             <a href={`/api/export/projects`} className="btn-secondary">⬇ Export CSV</a>
+            <ImportButton entity="project" label="Import CSV" />
             <div className="flex overflow-hidden rounded-lg border border-gray-300 text-sm">
               <a href={`?${qs({ q, filter, view: "table" })}`} className={`px-3 py-1.5 ${view !== "cards" ? "bg-navy-900 text-white" : "bg-white"}`}>☰ Table</a>
               <a href={`?${qs({ q, filter, view: "cards" })}`} className={`px-3 py-1.5 ${view === "cards" ? "bg-navy-900 text-white" : "bg-white"}`}>▦ Cards</a>

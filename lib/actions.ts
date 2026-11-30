@@ -6,6 +6,7 @@ import { query, queryOne, ensureSchema } from "./db";
 import { RECORD_TYPES, MAX_ATTACHMENT_BYTES } from "./recordTypes";
 import { verifyLogin, createSession, destroySession, requireSession, requireSessionEmail } from "./auth";
 import { generateShareToken, resolveShareToken } from "./share";
+import { IMPORT_ENTITIES, coerceValue } from "./importConfig";
 
 const MAX_REQUEST_PHOTO_BYTES = 8 * 1024 * 1024;
 
@@ -560,4 +561,49 @@ export async function updateBrandingAction(formData: FormData): Promise<void> {
   }
   revalidatePath("/branding");
   redirect("/branding");
+}
+
+// ---- CSV import ----
+// Confirms an import previewed via /api/import/preview. `rows` is a JSON
+// array of ONLY the rows the preview marked "new" (the client filters out
+// duplicates/invalid before submitting) — each `{ data: Record<string,string>, id: string|null }`.
+// `data` keys are always from the fixed IMPORT_ENTITIES field list, never
+// arbitrary user-supplied column names.
+export async function confirmImportAction(entityKey: string, formData: FormData): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  const def = IMPORT_ENTITIES[entityKey];
+  if (!def) throw new Error("Unknown import entity");
+
+  let rows: { data: Record<string, string>; id: string | null }[] = [];
+  try {
+    rows = JSON.parse(String(formData.get("rows") || "[]"));
+  } catch {
+    throw new Error("Malformed import payload");
+  }
+
+  let imported = 0;
+  for (const row of rows) {
+    const columns: string[] = [];
+    const values: unknown[] = [];
+    if (row.id) {
+      columns.push("id");
+      values.push(row.id);
+    }
+    for (const field of def.fields) {
+      columns.push(field.key);
+      values.push(coerceValue(field, row.data[field.key]));
+    }
+    const placeholders = columns.map((_, i) => `$${i + 1}`).join(",");
+    await query(`INSERT INTO ${def.table} (${columns.join(",")}) VALUES (${placeholders})`, values);
+    imported++;
+  }
+
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ($1,NULL,'import',$2,$3)", [
+    def.entity,
+    JSON.stringify({ imported }),
+    actorEmail,
+  ]);
+
+  revalidatePath(def.listPath);
+  redirect(def.listPath);
 }
