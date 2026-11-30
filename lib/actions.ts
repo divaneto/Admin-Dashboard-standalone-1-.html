@@ -9,6 +9,17 @@ import { generateShareToken, resolveShareToken } from "./share";
 
 const MAX_REQUEST_PHOTO_BYTES = 8 * 1024 * 1024;
 
+const GLOBAL_LIST_PATH: Record<string, string> = {
+  enquiry: "enquiries",
+  quotation: "quotations",
+  variation: "variations",
+  stage_payment: "stage-payments",
+  task: "tasks",
+  document: "documents",
+  site_photo: "site-photos",
+  communication: "communications",
+};
+
 export async function loginAction(formData: FormData): Promise<void> {
   const email = String(formData.get("email") || "");
   const password = String(formData.get("password") || "");
@@ -137,6 +148,55 @@ export async function createRecordAction(typeKey: string, formData: FormData): P
   redirect(`/projects/${projectId}`);
 }
 
+export async function updateRecordAction(
+  typeKey: string,
+  recordId: string,
+  projectId: string,
+  formData: FormData
+): Promise<void> {
+  await requireSession();
+  const def = RECORD_TYPES[typeKey];
+  if (!def) throw new Error("Unknown record type");
+
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  let i = 1;
+  for (const field of def.fields) {
+    const raw = formData.get(field.name);
+    let value: unknown = raw === null ? null : String(raw);
+    if (value === "") value = null;
+    if (field.type === "number" && value !== null) value = Number(value);
+    sets.push(`${field.name} = $${i++}`);
+    values.push(value);
+  }
+
+  // Only touch attachment columns if a new file was actually chosen — an
+  // edit resubmitted without picking a file must keep the existing one.
+  if (def.hasAttachment) {
+    const file = fileField(formData);
+    if (file) {
+      if (file.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachment exceeds 25 MB limit");
+      const buf = Buffer.from(await file.arrayBuffer());
+      sets.push(`attachment_name = $${i++}`, `attachment_mime = $${i++}`, `attachment_data = $${i++}`);
+      values.push(file.name, file.type || "application/octet-stream", buf);
+    }
+  }
+
+  sets.push("updated_at = now()");
+  values.push(recordId, projectId);
+  await query(
+    `UPDATE ${def.table} SET ${sets.join(", ")} WHERE id = $${i++} AND project_id = $${i++}`,
+    values
+  );
+  await query("INSERT INTO audit_events (entity_type, entity_id, action) VALUES ($1,$2,'update')", [
+    def.key,
+    recordId,
+  ]);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/${GLOBAL_LIST_PATH[typeKey] || typeKey}`);
+  redirect(`/projects/${projectId}`);
+}
+
 export async function updateRecordStatusAction(
   typeKey: string,
   recordId: string,
@@ -176,6 +236,25 @@ export async function createContactAction(formData: FormData): Promise<void> {
   redirect("/contacts");
 }
 
+export async function updateContactAction(id: string, formData: FormData): Promise<void> {
+  await requireSession();
+  await query(
+    "UPDATE contacts SET name=$1, company=$2, role=$3, email=$4, phone=$5, notes=$6, updated_at=now() WHERE id=$7",
+    [
+      String(formData.get("name") || ""),
+      String(formData.get("company") || "") || null,
+      String(formData.get("role") || "") || null,
+      String(formData.get("email") || "") || null,
+      String(formData.get("phone") || "") || null,
+      String(formData.get("notes") || "") || null,
+      id,
+    ]
+  );
+  await query("INSERT INTO audit_events (entity_type, entity_id, action) VALUES ('contact',$1,'update')", [id]);
+  revalidatePath("/contacts");
+  redirect("/contacts");
+}
+
 export async function createSupplierAction(formData: FormData): Promise<void> {
   await requireSession();
   await query(
@@ -189,6 +268,25 @@ export async function createSupplierAction(formData: FormData): Promise<void> {
       String(formData.get("notes") || "") || null,
     ]
   );
+  revalidatePath("/suppliers");
+  redirect("/suppliers");
+}
+
+export async function updateSupplierAction(id: string, formData: FormData): Promise<void> {
+  await requireSession();
+  await query(
+    "UPDATE suppliers_trades SET company_name=$1, trade_category=$2, contact_person=$3, email=$4, phone=$5, notes=$6, updated_at=now() WHERE id=$7",
+    [
+      String(formData.get("company_name") || ""),
+      String(formData.get("trade_category") || "") || null,
+      String(formData.get("contact_person") || "") || null,
+      String(formData.get("email") || "") || null,
+      String(formData.get("phone") || "") || null,
+      String(formData.get("notes") || "") || null,
+      id,
+    ]
+  );
+  await query("INSERT INTO audit_events (entity_type, entity_id, action) VALUES ('supplier',$1,'update')", [id]);
   revalidatePath("/suppliers");
   redirect("/suppliers");
 }

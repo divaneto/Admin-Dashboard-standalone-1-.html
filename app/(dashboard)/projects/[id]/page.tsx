@@ -14,6 +14,7 @@ import {
 import { RECORD_TYPES, RECORD_TYPE_ORDER } from "@/lib/recordTypes";
 import { ModalTrigger } from "@/components/Modal";
 import { AddRecordFlow } from "@/components/AddRecordFlow";
+import { EditRecordFlow } from "@/components/EditRecordFlow";
 import { StatusSelect } from "@/components/StatusSelect";
 import {
   duplicateProjectAction,
@@ -242,6 +243,9 @@ function RecordRow({
             value={String(record[statusField])}
           />
         ) : null}
+        <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title={`Edit ${def.label.toLowerCase()}`}>
+          <EditRecordFlow typeKey={typeKey} projectId={projectId} record={record} />
+        </ModalTrigger>
       </div>
     </li>
   );

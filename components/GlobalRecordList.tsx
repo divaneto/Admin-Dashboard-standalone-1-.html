@@ -4,6 +4,7 @@ import { RECORD_TYPES } from "@/lib/recordTypes";
 import { formatDateIE } from "@/lib/financials";
 import { ModalTrigger } from "@/components/Modal";
 import { AddRecordFlow } from "@/components/AddRecordFlow";
+import { EditRecordFlow } from "@/components/EditRecordFlow";
 
 export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
   const def = RECORD_TYPES[typeKey];
@@ -48,11 +49,16 @@ export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
                     · {formatDateIE(r.created_at as string)}
                   </div>
                 </div>
-                {r.attachment_name ? (
-                  <a href={`/api/attachment/${def.table}/${r.id}`} target="_blank" className="text-xs text-navy-900 underline">
-                    📎 File
-                  </a>
-                ) : null}
+                <div className="flex flex-none items-center gap-2">
+                  {r.attachment_name ? (
+                    <a href={`/api/attachment/${def.table}/${r.id}`} target="_blank" className="text-xs text-navy-900 underline">
+                      📎 File
+                    </a>
+                  ) : null}
+                  <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title={`Edit ${def.label.toLowerCase()}`}>
+                    <EditRecordFlow typeKey={typeKey} projectId={String(r.project_id)} record={r} />
+                  </ModalTrigger>
+                </div>
               </li>
             ))}
           </ul>

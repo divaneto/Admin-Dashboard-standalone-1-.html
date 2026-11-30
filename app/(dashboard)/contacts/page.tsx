@@ -1,6 +1,20 @@
 import { ensureSchema, query } from "@/lib/db";
 import { ModalTrigger } from "@/components/Modal";
-import { createContactAction } from "@/lib/actions";
+import { createContactAction, updateContactAction } from "@/lib/actions";
+
+function ContactFields({ defaults }: { defaults?: Record<string, string> }) {
+  const d = defaults || {};
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div><label className="label">Name</label><input name="name" required defaultValue={d.name} className="input" /></div>
+      <div><label className="label">Company</label><input name="company" defaultValue={d.company} className="input" /></div>
+      <div><label className="label">Role</label><input name="role" defaultValue={d.role} className="input" /></div>
+      <div><label className="label">Email</label><input name="email" type="email" defaultValue={d.email} className="input" /></div>
+      <div><label className="label">Phone</label><input name="phone" defaultValue={d.phone} className="input" /></div>
+      <div className="sm:col-span-2"><label className="label">Contact notes</label><textarea name="notes" rows={3} defaultValue={d.notes} className="input" /></div>
+    </div>
+  );
+}
 
 export default async function ContactsPage() {
   await ensureSchema();
@@ -11,7 +25,8 @@ export default async function ContactsPage() {
     role: string | null;
     email: string | null;
     phone: string | null;
-  }>("SELECT id, name, company, role, email, phone FROM contacts ORDER BY name");
+    notes: string | null;
+  }>("SELECT id, name, company, role, email, phone, notes FROM contacts ORDER BY name");
 
   return (
     <div className="space-y-4">
@@ -24,14 +39,7 @@ export default async function ContactsPage() {
           <a href="/api/export/contacts" className="btn-secondary">⬇ Export CSV</a>
           <ModalTrigger buttonLabel="+ New record" title="New contact">
             <form action={createContactAction} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div><label className="label">Name</label><input name="name" required className="input" /></div>
-                <div><label className="label">Company</label><input name="company" className="input" /></div>
-                <div><label className="label">Role</label><input name="role" className="input" /></div>
-                <div><label className="label">Email</label><input name="email" type="email" className="input" /></div>
-                <div><label className="label">Phone</label><input name="phone" className="input" /></div>
-                <div className="sm:col-span-2"><label className="label">Contact notes</label><textarea name="notes" rows={3} className="input" /></div>
-              </div>
+              <ContactFields />
               <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
             </form>
           </ModalTrigger>
@@ -47,7 +55,7 @@ export default async function ContactsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
-                <th className="py-2">Name</th><th className="py-2">Company</th><th className="py-2">Role</th><th className="py-2">Email</th><th className="py-2">Phone</th>
+                <th className="py-2">Name</th><th className="py-2">Company</th><th className="py-2">Role</th><th className="py-2">Email</th><th className="py-2">Phone</th><th className="py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -58,6 +66,23 @@ export default async function ContactsPage() {
                   <td className="py-2 text-gray-600">{c.role || "—"}</td>
                   <td className="py-2 text-gray-600">{c.email || "—"}</td>
                   <td className="py-2 text-gray-600">{c.phone || "—"}</td>
+                  <td className="py-2 text-right">
+                    <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit contact">
+                      <form action={updateContactAction.bind(null, c.id)} className="space-y-4">
+                        <ContactFields
+                          defaults={{
+                            name: c.name,
+                            company: c.company || "",
+                            role: c.role || "",
+                            email: c.email || "",
+                            phone: c.phone || "",
+                            notes: c.notes || "",
+                          }}
+                        />
+                        <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
+                      </form>
+                    </ModalTrigger>
+                  </td>
                 </tr>
               ))}
             </tbody>
