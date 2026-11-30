@@ -125,12 +125,12 @@ export default async function ProjectsPage({
       </div>
 
       <div className="card">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Projects</h2>
             <p className="text-sm text-gray-500">Project register</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <a href={`/api/export/projects`} className="btn-secondary">⬇ Export CSV</a>
             <ImportButton entity="project" label="Import CSV" />
             <div className="flex overflow-hidden rounded-lg border border-gray-300 text-sm">
