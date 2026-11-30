@@ -15,9 +15,21 @@ function connectionString(): string {
 
 let pool: Pool | null = null;
 
+// Neon (production/preview) always requires SSL. A local Postgres — this
+// sandbox's dev DB, or the plain `postgres:` service container GitHub
+// Actions runs for CI — doesn't speak SSL at all, so forcing it there fails
+// with "The server does not support SSL connections".
+function needsSsl(url: string): boolean {
+  return !/^postgres(ql)?:\/\/[^/]*@?(127\.0\.0\.1|localhost)(:|\/)/.test(url);
+}
+
 function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false } });
+    const url = connectionString();
+    pool = new Pool({
+      connectionString: url,
+      ssl: needsSsl(url) ? { rejectUnauthorized: false } : false,
+    });
   }
   return pool;
 }
