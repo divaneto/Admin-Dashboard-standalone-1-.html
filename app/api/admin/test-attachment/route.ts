@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { ensureSchema, query, queryOne } from "@/lib/db";
 import { uploadToBlob } from "@/lib/blob";
+import { generateShareToken } from "@/lib/share";
 
 // TEMPORARY, session-gated test harness for verifying the Blob migration
 // end to end without a browser automation tool available in this
@@ -90,6 +91,21 @@ export async function POST(req: NextRequest) {
     // original bytes.
     await query("UPDATE company_branding SET logo_url = NULL WHERE id = 1");
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "create-share-link") {
+    const projectId = body.projectId;
+    const row = await queryOne<{ project_name: string }>("SELECT project_name FROM projects WHERE id = $1", [projectId]);
+    if (!row || !row.project_name.startsWith(PREFIX)) {
+      return NextResponse.json({ error: "projectId must be a ZZZ_TEST_ project" }, { status: 400 });
+    }
+    const token = generateShareToken();
+    await query(
+      `INSERT INTO project_share_links (project_id, token, label, recipient_name, recipient_email)
+       VALUES ($1,$2,'blob migration test link','Test Recipient','test@example.com')`,
+      [projectId, token]
+    );
+    return NextResponse.json({ ok: true, token });
   }
 
   if (action === "cleanup") {
