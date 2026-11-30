@@ -472,6 +472,7 @@ export async function createManualRequestAction(formData: FormData): Promise<voi
     [row?.id, JSON.stringify({ via: "owner" }), actorEmail]
   );
   revalidatePath("/requests");
+  redirect("/requests"); // forces the create-request modal closed, matching every other create action
 }
 
 export async function setRequestStatusAction(requestId: string, projectId: string, status: string): Promise<void> {
