@@ -21,10 +21,15 @@ import {
   updateProjectAction,
   createShareLinkAction,
   setShareLinkRevokedAction,
+  linkContactToProjectAction,
+  unlinkContactFromProjectAction,
+  linkSupplierToProjectAction,
+  unlinkSupplierFromProjectAction,
 } from "@/lib/actions";
 import { ProjectFields } from "@/components/ProjectFields";
 import { listShareLinks } from "@/lib/share";
 import { ShareLinksCard } from "@/components/ShareLinksCard";
+import { PeopleCard } from "@/components/PeopleCard";
 
 const STATUS_FIELD: Record<string, string> = {
   enquiry: "status",
@@ -77,6 +82,31 @@ export default async function ProjectDetailPage({
 
   const tabs = ["all", ...RECORD_TYPE_ORDER];
   const shareLinks = await listShareLinks(project.id);
+
+  const linkedContacts = await query<{ id: string; name: string; company: string | null; email: string | null; phone: string | null }>(
+    `SELECT c.id, c.name, c.company, c.email, c.phone
+     FROM contacts c JOIN project_contacts pc ON pc.contact_id = c.id
+     WHERE pc.project_id = $1 ORDER BY c.name`,
+    [id]
+  );
+  const availableContacts = await query<{ id: string; name: string; company: string | null; email: string | null; phone: string | null }>(
+    `SELECT id, name, company, email, phone FROM contacts
+     WHERE id NOT IN (SELECT contact_id FROM project_contacts WHERE project_id = $1)
+     ORDER BY name`,
+    [id]
+  );
+  const linkedSuppliers = await query<{ id: string; company_name: string; trade_category: string | null; email: string | null; phone: string | null }>(
+    `SELECT s.id, s.company_name, s.trade_category, s.email, s.phone
+     FROM suppliers_trades s JOIN project_suppliers ps ON ps.supplier_id = s.id
+     WHERE ps.project_id = $1 ORDER BY s.company_name`,
+    [id]
+  );
+  const availableSuppliers = await query<{ id: string; company_name: string; trade_category: string | null; email: string | null; phone: string | null }>(
+    `SELECT id, company_name, trade_category, email, phone FROM suppliers_trades
+     WHERE id NOT IN (SELECT supplier_id FROM project_suppliers WHERE project_id = $1)
+     ORDER BY company_name`,
+    [id]
+  );
 
   return (
     <div className="space-y-6">
@@ -141,6 +171,18 @@ export default async function ProjectDetailPage({
         links={shareLinks.map((l) => ({ ...l, created_at: String(l.created_at) }))}
         createAction={createShareLinkAction.bind(null, project.id)}
         setRevokedAction={setShareLinkRevokedAction}
+      />
+
+      <PeopleCard
+        projectId={project.id}
+        linkedContacts={linkedContacts}
+        availableContacts={availableContacts}
+        linkedSuppliers={linkedSuppliers}
+        availableSuppliers={availableSuppliers}
+        linkContactAction={linkContactToProjectAction.bind(null, project.id)}
+        unlinkContactAction={unlinkContactFromProjectAction.bind(null, project.id)}
+        linkSupplierAction={linkSupplierToProjectAction.bind(null, project.id)}
+        unlinkSupplierAction={unlinkSupplierFromProjectAction.bind(null, project.id)}
       />
 
       <div className="card">

@@ -291,6 +291,44 @@ export async function updateSupplierAction(id: string, formData: FormData): Prom
   redirect("/suppliers");
 }
 
+// ---- Project <-> Contacts/Suppliers links ----
+
+export async function linkContactToProjectAction(projectId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const contactId = String(formData.get("contact_id") || "");
+  if (!contactId) throw new Error("Contact is required");
+  await query(
+    "INSERT INTO project_contacts (project_id, contact_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+    [projectId, contactId]
+  );
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/projects/${projectId}`);
+}
+
+export async function unlinkContactFromProjectAction(projectId: string, contactId: string): Promise<void> {
+  await requireSession();
+  await query("DELETE FROM project_contacts WHERE project_id=$1 AND contact_id=$2", [projectId, contactId]);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function linkSupplierToProjectAction(projectId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const supplierId = String(formData.get("supplier_id") || "");
+  if (!supplierId) throw new Error("Supplier is required");
+  await query(
+    "INSERT INTO project_suppliers (project_id, supplier_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+    [projectId, supplierId]
+  );
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/projects/${projectId}`);
+}
+
+export async function unlinkSupplierFromProjectAction(projectId: string, supplierId: string): Promise<void> {
+  await requireSession();
+  await query("DELETE FROM project_suppliers WHERE project_id=$1 AND supplier_id=$2", [projectId, supplierId]);
+  revalidatePath(`/projects/${projectId}`);
+}
+
 // ---- Templates & Branding ----
 
 export async function useTemplateAction(templateId: string, projectId: string): Promise<void> {
