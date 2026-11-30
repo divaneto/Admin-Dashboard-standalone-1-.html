@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { toCSV } from "@/lib/csv";
 import { RECORD_TYPES, RECORD_TYPE_ORDER } from "@/lib/recordTypes";
+import { fetchBlobBuffer } from "@/lib/blob";
 
 // SPEC.md: "export project as ZIP of structured records and authorized
 // attachments." Structured data goes in as CSV per record type; each
@@ -56,14 +57,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         let data = row.attachment_data as Buffer | null;
         const url = row.attachment_url as string | null;
         // Bytea rows are pre-migration (served straight from this row);
-        // Blob rows have no bytea left, so fetch the file to bundle it.
+        // Blob rows have no bytea left, so fetch the file (the store is
+        // private, so this goes through the SDK, not a plain fetch()) to
+        // bundle it.
         if (!data && url) {
-          try {
-            const res = await fetch(url);
-            if (res.ok) data = Buffer.from(await res.arrayBuffer());
-          } catch {
-            // leave data null — this attachment is skipped below, not fatal to the export
-          }
+          data = await fetchBlobBuffer(url);
+          // null here just skips this one attachment below, not fatal to the export
         }
         if (data && name) {
           attachmentCount++;

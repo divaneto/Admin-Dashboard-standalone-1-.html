@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
+import { fetchBlobStream } from "@/lib/blob";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();
@@ -18,7 +19,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   );
   if (!row || (!row.photo_url && !row.photo_data)) return new NextResponse("Not found", { status: 404 });
 
-  if (row.photo_url) return NextResponse.redirect(row.photo_url);
+  if (row.photo_url) {
+    const blob = await fetchBlobStream(row.photo_url);
+    if (blob) {
+      return new NextResponse(blob.stream, {
+        headers: {
+          "Content-Type": blob.contentType || row.photo_mime || "application/octet-stream",
+          "Content-Disposition": `inline; filename="${(row.photo_name || "photo").replace(/"/g, "")}"`,
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
+  }
+  if (!row.photo_data) return new NextResponse("Not found", { status: 404 });
 
   return new NextResponse(new Uint8Array(row.photo_data!), {
     headers: {
