@@ -5,6 +5,8 @@ import { formatDateIE } from "@/lib/financials";
 import { ModalTrigger } from "@/components/Modal";
 import { AddRecordFlow } from "@/components/AddRecordFlow";
 import { EditRecordFlow } from "@/components/EditRecordFlow";
+import { DeleteButton } from "@/components/DeleteButton";
+import { deleteRecordAction } from "@/lib/actions";
 
 export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
   const def = RECORD_TYPES[typeKey];
@@ -58,6 +60,10 @@ export async function GlobalRecordList({ typeKey }: { typeKey: string }) {
                   <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title={`Edit ${def.label.toLowerCase()}`}>
                     <EditRecordFlow typeKey={typeKey} projectId={String(r.project_id)} record={r} />
                   </ModalTrigger>
+                  <DeleteButton
+                    action={deleteRecordAction.bind(null, typeKey, String(r.id), String(r.project_id))}
+                    confirmText={`Delete this ${def.label.toLowerCase()} — "${String(r[def.titleField] ?? def.label)}"? This cannot be undone.`}
+                  />
                 </div>
               </li>
             ))}

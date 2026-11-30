@@ -1,6 +1,7 @@
 import { ensureSchema, query } from "@/lib/db";
 import { ModalTrigger } from "@/components/Modal";
-import { createSupplierAction, updateSupplierAction } from "@/lib/actions";
+import { createSupplierAction, updateSupplierAction, deleteSupplierAction } from "@/lib/actions";
+import { DeleteButton } from "@/components/DeleteButton";
 
 function SupplierFields({ defaults }: { defaults?: Record<string, string> }) {
   const d = defaults || {};
@@ -67,21 +68,27 @@ export default async function SuppliersPage() {
                   <td className="py-2 text-gray-600">{s.email || "—"}</td>
                   <td className="py-2 text-gray-600">{s.phone || "—"}</td>
                   <td className="py-2 text-right">
-                    <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit subcontractor / supplier">
-                      <form action={updateSupplierAction.bind(null, s.id)} className="space-y-4">
-                        <SupplierFields
-                          defaults={{
-                            company_name: s.company_name,
-                            trade_category: s.trade_category || "",
-                            contact_person: s.contact_person || "",
-                            email: s.email || "",
-                            phone: s.phone || "",
-                            notes: s.notes || "",
-                          }}
-                        />
-                        <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
-                      </form>
-                    </ModalTrigger>
+                    <div className="flex justify-end gap-2">
+                      <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit subcontractor / supplier">
+                        <form action={updateSupplierAction.bind(null, s.id)} className="space-y-4">
+                          <SupplierFields
+                            defaults={{
+                              company_name: s.company_name,
+                              trade_category: s.trade_category || "",
+                              contact_person: s.contact_person || "",
+                              email: s.email || "",
+                              phone: s.phone || "",
+                              notes: s.notes || "",
+                            }}
+                          />
+                          <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
+                        </form>
+                      </ModalTrigger>
+                      <DeleteButton
+                        action={deleteSupplierAction.bind(null, s.id)}
+                        confirmText={`Delete supplier "${s.company_name}"? This cannot be undone.`}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}

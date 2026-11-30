@@ -1,6 +1,7 @@
 import { ensureSchema, query } from "@/lib/db";
 import { ModalTrigger } from "@/components/Modal";
-import { createContactAction, updateContactAction } from "@/lib/actions";
+import { createContactAction, updateContactAction, deleteContactAction } from "@/lib/actions";
+import { DeleteButton } from "@/components/DeleteButton";
 
 function ContactFields({ defaults }: { defaults?: Record<string, string> }) {
   const d = defaults || {};
@@ -67,21 +68,27 @@ export default async function ContactsPage() {
                   <td className="py-2 text-gray-600">{c.email || "—"}</td>
                   <td className="py-2 text-gray-600">{c.phone || "—"}</td>
                   <td className="py-2 text-right">
-                    <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit contact">
-                      <form action={updateContactAction.bind(null, c.id)} className="space-y-4">
-                        <ContactFields
-                          defaults={{
-                            name: c.name,
-                            company: c.company || "",
-                            role: c.role || "",
-                            email: c.email || "",
-                            phone: c.phone || "",
-                            notes: c.notes || "",
-                          }}
-                        />
-                        <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
-                      </form>
-                    </ModalTrigger>
+                    <div className="flex justify-end gap-2">
+                      <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit contact">
+                        <form action={updateContactAction.bind(null, c.id)} className="space-y-4">
+                          <ContactFields
+                            defaults={{
+                              name: c.name,
+                              company: c.company || "",
+                              role: c.role || "",
+                              email: c.email || "",
+                              phone: c.phone || "",
+                              notes: c.notes || "",
+                            }}
+                          />
+                          <div className="flex justify-end gap-2 pt-2"><button type="submit" className="btn-primary">Save record</button></div>
+                        </form>
+                      </ModalTrigger>
+                      <DeleteButton
+                        action={deleteContactAction.bind(null, c.id)}
+                        confirmText={`Delete contact "${c.name}"? This cannot be undone.`}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}

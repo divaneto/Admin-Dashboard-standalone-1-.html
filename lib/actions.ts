@@ -86,6 +86,20 @@ export async function updateProjectAction(id: string, formData: FormData): Promi
   redirect(`/projects/${id}`);
 }
 
+export async function deleteProjectAction(id: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  // All 8 record tables, project_contacts/project_suppliers,
+  // project_share_links and project_requests are FK'd to projects with
+  // ON DELETE CASCADE, so this one delete removes everything dependent too.
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('project',$1,'delete',$2)", [
+    id,
+    actorEmail,
+  ]);
+  await query("DELETE FROM projects WHERE id=$1", [id]);
+  revalidatePath("/projects");
+  redirect("/projects");
+}
+
 export async function duplicateProjectAction(id: string): Promise<void> {
   await requireSession();
   // ASSUMPTION (SPEC.md: "Duplicate project behavior ... unverified"): copy
@@ -201,6 +215,21 @@ export async function updateRecordAction(
   redirect(`/projects/${projectId}`);
 }
 
+export async function deleteRecordAction(typeKey: string, recordId: string, projectId: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  const def = RECORD_TYPES[typeKey];
+  if (!def) throw new Error("Unknown record type");
+  await query(`DELETE FROM ${def.table} WHERE id=$1 AND project_id=$2`, [recordId, projectId]);
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ($1,$2,'delete',$3)", [
+    def.key,
+    recordId,
+    actorEmail,
+  ]);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/${GLOBAL_LIST_PATH[typeKey] || typeKey}`);
+  redirect(`/projects/${projectId}`);
+}
+
 export async function updateRecordStatusAction(
   typeKey: string,
   recordId: string,
@@ -259,6 +288,19 @@ export async function updateContactAction(id: string, formData: FormData): Promi
   redirect("/contacts");
 }
 
+export async function deleteContactAction(id: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  // project_contacts rows cascade-delete; a project's client_contact_id is
+  // set to NULL (not blocked) per the FK's ON DELETE SET NULL.
+  await query("DELETE FROM contacts WHERE id=$1", [id]);
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('contact',$1,'delete',$2)", [
+    id,
+    actorEmail,
+  ]);
+  revalidatePath("/contacts");
+  redirect("/contacts");
+}
+
 export async function createSupplierAction(formData: FormData): Promise<void> {
   await requireSession();
   await query(
@@ -291,6 +333,18 @@ export async function updateSupplierAction(id: string, formData: FormData): Prom
     ]
   );
   await query("INSERT INTO audit_events (entity_type, entity_id, action) VALUES ('supplier',$1,'update')", [id]);
+  revalidatePath("/suppliers");
+  redirect("/suppliers");
+}
+
+export async function deleteSupplierAction(id: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  // project_suppliers rows cascade-delete per the FK's ON DELETE CASCADE.
+  await query("DELETE FROM suppliers_trades WHERE id=$1", [id]);
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('supplier',$1,'delete',$2)", [
+    id,
+    actorEmail,
+  ]);
   revalidatePath("/suppliers");
   redirect("/suppliers");
 }

@@ -19,6 +19,8 @@ import { StatusSelect } from "@/components/StatusSelect";
 import {
   duplicateProjectAction,
   updateProjectAction,
+  deleteProjectAction,
+  deleteRecordAction,
   createShareLinkAction,
   setShareLinkRevokedAction,
   linkContactToProjectAction,
@@ -30,6 +32,7 @@ import { ProjectFields } from "@/components/ProjectFields";
 import { listShareLinks } from "@/lib/share";
 import { ShareLinksCard } from "@/components/ShareLinksCard";
 import { PeopleCard } from "@/components/PeopleCard";
+import { DeleteButton } from "@/components/DeleteButton";
 
 const STATUS_FIELD: Record<string, string> = {
   enquiry: "status",
@@ -145,6 +148,11 @@ export default async function ProjectDetailPage({
               </div>
             </form>
           </ModalTrigger>
+          <DeleteButton
+            action={deleteProjectAction.bind(null, project.id)}
+            confirmText={`Delete project "${project.project_name}"? This also permanently deletes all of its records, share links and requests. This cannot be undone.`}
+            label="✕ Delete project"
+          />
         </div>
       </div>
 
@@ -288,6 +296,10 @@ function RecordRow({
         <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title={`Edit ${def.label.toLowerCase()}`}>
           <EditRecordFlow typeKey={typeKey} projectId={projectId} record={record} />
         </ModalTrigger>
+        <DeleteButton
+          action={deleteRecordAction.bind(null, typeKey, String(record.id), projectId)}
+          confirmText={`Delete this ${def.label.toLowerCase()} — "${title}"? This cannot be undone.`}
+        />
       </div>
     </li>
   );
