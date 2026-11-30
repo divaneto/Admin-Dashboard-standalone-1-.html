@@ -12,6 +12,7 @@ const NAV = [
       { href: "/projects", label: "Projects", icon: "🏗️" },
       { href: "/tasks", label: "Tasks", icon: "🗓️" },
       { href: "/communications", label: "Communications", icon: "💬" },
+      { href: "/requests", label: "Requests", icon: "📨" },
     ],
   },
   {

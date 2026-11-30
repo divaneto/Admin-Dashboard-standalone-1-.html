@@ -15,8 +15,15 @@ import { RECORD_TYPES, RECORD_TYPE_ORDER } from "@/lib/recordTypes";
 import { ModalTrigger } from "@/components/Modal";
 import { AddRecordFlow } from "@/components/AddRecordFlow";
 import { StatusSelect } from "@/components/StatusSelect";
-import { duplicateProjectAction, updateProjectAction } from "@/lib/actions";
+import {
+  duplicateProjectAction,
+  updateProjectAction,
+  createShareLinkAction,
+  setShareLinkRevokedAction,
+} from "@/lib/actions";
 import { ProjectFields } from "@/components/ProjectFields";
+import { listShareLinks } from "@/lib/share";
+import { ShareLinksCard } from "@/components/ShareLinksCard";
 
 const STATUS_FIELD: Record<string, string> = {
   enquiry: "status",
@@ -68,6 +75,7 @@ export default async function ProjectDetailPage({
   ).sort((a, b) => new Date(b.record.created_at as string).getTime() - new Date(a.record.created_at as string).getTime());
 
   const tabs = ["all", ...RECORD_TYPE_ORDER];
+  const shareLinks = await listShareLinks(project.id);
 
   return (
     <div className="space-y-6">
@@ -126,6 +134,13 @@ export default async function ProjectDetailPage({
           </div>
         ) : null}
       </div>
+
+      <ShareLinksCard
+        projectId={project.id}
+        links={shareLinks.map((l) => ({ ...l, created_at: String(l.created_at) }))}
+        createAction={createShareLinkAction.bind(null, project.id)}
+        setRevokedAction={setShareLinkRevokedAction}
+      />
 
       <div className="card">
         <div className="mb-3 flex items-center justify-between">

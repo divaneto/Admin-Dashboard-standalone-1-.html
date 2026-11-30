@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { query, queryOne, ensureSchema } from "./db";
 import { RECORD_TYPES, MAX_ATTACHMENT_BYTES } from "./recordTypes";
 import { verifyLogin, createSession, destroySession, requireSession } from "./auth";
+import { generateShareToken, resolveShareToken } from "./share";
+
+const MAX_REQUEST_PHOTO_BYTES = 8 * 1024 * 1024;
 
 export async function loginAction(formData: FormData): Promise<void> {
   const email = String(formData.get("email") || "");
@@ -226,6 +229,74 @@ export async function updateTemplateAction(templateId: string, formData: FormDat
   ]);
   revalidatePath("/templates");
   redirect("/templates");
+}
+
+// ---- Project share links (stakeholders) ----
+
+export async function createShareLinkAction(projectId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const label = String(formData.get("label") || "").trim();
+  const token = generateShareToken();
+  await query(
+    "INSERT INTO project_share_links (project_id, token, label) VALUES ($1,$2,$3)",
+    [projectId, token, label || "Untitled link"]
+  );
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, details) VALUES ('share_link',$1,'create',$2)", [
+    projectId,
+    JSON.stringify({ label }),
+  ]);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function setShareLinkRevokedAction(
+  linkId: string,
+  projectId: string,
+  revoked: boolean
+): Promise<void> {
+  await requireSession();
+  await query("UPDATE project_share_links SET revoked = $1 WHERE id = $2 AND project_id = $3", [
+    revoked,
+    linkId,
+    projectId,
+  ]);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+// Public — authenticated only by possessing a valid, non-revoked token.
+// Never takes a project id from the caller: the token alone decides which
+// project the request is filed against.
+export async function submitShareRequestAction(token: string, formData: FormData): Promise<void> {
+  const resolved = await resolveShareToken(token);
+  if (!resolved) throw new Error("This link is no longer valid.");
+
+  const requesterName = String(formData.get("requester_name") || "").trim();
+  const message = String(formData.get("message") || "").trim();
+  if (!requesterName || !message) throw new Error("Name and message are required.");
+
+  let photoName: string | null = null;
+  let photoMime: string | null = null;
+  let photoBuf: Buffer | null = null;
+  const photo = formData.get("photo");
+  if (photo instanceof File && photo.size > 0) {
+    if (photo.size > MAX_REQUEST_PHOTO_BYTES) throw new Error("Photo exceeds 8 MB limit");
+    photoBuf = Buffer.from(await photo.arrayBuffer());
+    photoName = photo.name;
+    photoMime = photo.type || "application/octet-stream";
+  }
+
+  await query(
+    `INSERT INTO project_requests (project_id, share_link_id, requester_name, message, photo_name, photo_mime, photo_data)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [resolved.project.id, resolved.linkId, requesterName, message, photoName, photoMime, photoBuf]
+  );
+  redirect(`/share/${token}?sent=1`);
+}
+
+export async function setRequestStatusAction(requestId: string, projectId: string, status: string): Promise<void> {
+  await requireSession();
+  await query("UPDATE project_requests SET status = $1 WHERE id = $2", [status, requestId]);
+  revalidatePath("/requests");
+  revalidatePath(`/projects/${projectId}`);
 }
 
 export async function updateBrandingAction(formData: FormData): Promise<void> {

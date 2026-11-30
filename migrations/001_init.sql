@@ -214,6 +214,33 @@ INSERT INTO templates (title, category, body)
   ) AS v(title, category, body)
   WHERE NOT EXISTS (SELECT 1 FROM templates);
 
+CREATE TABLE IF NOT EXISTS project_share_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  token TEXT UNIQUE NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  revoked BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_share_links_token ON project_share_links(token);
+CREATE INDEX IF NOT EXISTS idx_project_share_links_project ON project_share_links(project_id);
+
+CREATE TABLE IF NOT EXISTS project_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  share_link_id UUID REFERENCES project_share_links(id) ON DELETE SET NULL,
+  requester_name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  photo_name TEXT,
+  photo_mime TEXT,
+  photo_data BYTEA,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_requests_project ON project_requests(project_id);
+
 -- Seed the one real project recovered from the transcribed import (Adrian).
 INSERT INTO projects (project_name, stage, contract_value, scope_notes)
   SELECT 'Adrian', 'Live', 2800.00, 'Skim and floor, Carpentry cover up walls'

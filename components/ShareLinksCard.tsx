@@ -1,0 +1,112 @@
+"use client";
+
+import { useState } from "react";
+
+interface ShareLinkRow {
+  id: string;
+  token: string;
+  label: string;
+  revoked: boolean;
+  created_at: string;
+}
+
+export function ShareLinksCard({
+  projectId,
+  links,
+  createAction,
+  setRevokedAction,
+}: {
+  projectId: string;
+  links: ShareLinkRow[];
+  createAction: (formData: FormData) => void | Promise<void>;
+  setRevokedAction: (linkId: string, projectId: string, revoked: boolean) => void | Promise<void>;
+}) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  function shareUrl(token: string): string {
+    if (typeof window === "undefined") return `/share/${token}`;
+    return `${window.location.origin}/share/${token}`;
+  }
+
+  async function copy(link: ShareLinkRow) {
+    try {
+      await navigator.clipboard.writeText(shareUrl(link.token));
+      setCopiedId(link.id);
+      setTimeout(() => setCopiedId((c) => (c === link.id ? null : c)), 2000);
+    } catch {
+      // clipboard unavailable — fall back to a prompt so the link is still visible
+      window.prompt("Copy this link:", shareUrl(link.token));
+    }
+  }
+
+  return (
+    <div className="card">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h2 className="font-semibold">Share links</h2>
+          <p className="text-xs text-gray-500">
+            Each link shows only this project&apos;s progress — no prices, no other projects. Create one per
+            stakeholder (architect, engineer, client, etc.) so you can tell them apart and revoke individually.
+          </p>
+        </div>
+      </div>
+
+      <form
+        action={async (formData: FormData) => {
+          await createAction(formData);
+        }}
+        className="mb-4 flex gap-2"
+      >
+        <input
+          name="label"
+          placeholder="Who is this link for? e.g. Architect – Jane"
+          className="input flex-1"
+          required
+        />
+        <button type="submit" className="btn-primary whitespace-nowrap">
+          🔗 Share link
+        </button>
+      </form>
+
+      {links.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+          No links yet — create one above to share progress with a stakeholder.
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {links.map((link) => (
+            <li
+              key={link.id}
+              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                link.revoked ? "border-gray-100 bg-gray-50 opacity-60" : "border-gray-100"
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-medium">{link.label || "Untitled link"}</div>
+                <div className="truncate text-xs text-gray-500">
+                  {link.revoked ? "Revoked" : shareUrl(link.token)}
+                </div>
+              </div>
+              <div className="flex flex-none items-center gap-2">
+                {!link.revoked ? (
+                  <button type="button" onClick={() => copy(link)} className="btn-secondary">
+                    {copiedId === link.id ? "Copied!" : "Copy link"}
+                  </button>
+                ) : null}
+                <form
+                  action={async () => {
+                    await setRevokedAction(link.id, projectId, !link.revoked);
+                  }}
+                >
+                  <button type="submit" className="btn-secondary">
+                    {link.revoked ? "Restore" : "Revoke"}
+                  </button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
