@@ -10,6 +10,7 @@ export interface FieldDef {
   type: FieldType;
   options?: string[];
   default?: string;
+  required?: boolean;
 }
 
 export interface RecordTypeDef {
@@ -29,7 +30,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: false,
     fields: [
-      { name: "title", label: "Enquiry title", type: "text" },
+      { name: "title", label: "Enquiry title", type: "text", required: true },
       { name: "status", label: "Status", type: "select", options: ["New", "Quoted", "Won", "Lost"], default: "New" },
       { name: "received_date", label: "Received date", type: "date" },
       { name: "source", label: "Source", type: "text" },
@@ -44,7 +45,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: true,
     fields: [
-      { name: "title", label: "Quotation reference / title", type: "text" },
+      { name: "title", label: "Quotation reference / title", type: "text", required: true },
       { name: "status", label: "Status", type: "select", options: ["Draft", "Sent", "Accepted", "Rejected"], default: "Draft" },
       { name: "quotation_value", label: "Quotation value (€)", type: "number" },
       { name: "sent_date", label: "Sent / issued date", type: "date" },
@@ -59,7 +60,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: false,
     fields: [
-      { name: "title", label: "Variation reference / title", type: "text" },
+      { name: "title", label: "Variation reference / title", type: "text", required: true },
       { name: "approval_status", label: "Approval status", type: "select", options: ["Pending", "Approved", "Rejected"], default: "Pending" },
       { name: "variation_value", label: "Variation value (€)", type: "number" },
       { name: "submitted_date", label: "Submitted date", type: "date" },
@@ -74,7 +75,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "payment_stage",
     hasAttachment: true,
     fields: [
-      { name: "payment_stage", label: "Payment stage / invoice reference", type: "text" },
+      { name: "payment_stage", label: "Payment stage / invoice reference", type: "text", required: true },
       { name: "status", label: "Status", type: "select", options: ["Planned", "Invoiced", "Paid"], default: "Planned" },
       { name: "stage_amount", label: "Stage amount (€)", type: "number" },
       { name: "amount_received", label: "Amount received (€)", type: "number" },
@@ -90,7 +91,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: false,
     fields: [
-      { name: "title", label: "Task / next action", type: "text" },
+      { name: "title", label: "Task / next action", type: "text", required: true },
       { name: "status", label: "Status", type: "select", options: ["Open", "In progress", "Done"], default: "Open" },
       { name: "due_date", label: "Due date", type: "date" },
       { name: "assigned_to", label: "Assigned to", type: "text" },
@@ -104,7 +105,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: true,
     fields: [
-      { name: "title", label: "Document title", type: "text" },
+      { name: "title", label: "Document title", type: "text", required: true },
       { name: "doc_type", label: "Document type", type: "select", options: ["Drawing", "Contract", "Spec", "Other"], default: "Drawing" },
       { name: "doc_date", label: "Document date", type: "date" },
       { name: "revision_reference", label: "Revision / reference", type: "text" },
@@ -118,7 +119,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "title",
     hasAttachment: true,
     fields: [
-      { name: "title", label: "Photo title", type: "text" },
+      { name: "title", label: "Photo title", type: "text", required: true },
       { name: "taken_on", label: "Taken on", type: "date" },
       { name: "location_caption", label: "Location and caption", type: "textarea" },
     ],
@@ -130,7 +131,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     titleField: "subject",
     hasAttachment: true,
     fields: [
-      { name: "subject", label: "Subject", type: "text" },
+      { name: "subject", label: "Subject", type: "text", required: true },
       { name: "channel", label: "Channel", type: "select", options: ["Email", "Phone", "Meeting", "Site visit"], default: "Email" },
       { name: "comm_date", label: "Communication date", type: "date" },
       { name: "participants", label: "Participants", type: "text" },

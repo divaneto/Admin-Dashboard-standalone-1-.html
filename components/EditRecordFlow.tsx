@@ -42,6 +42,7 @@ export function EditRecordFlow({
                   type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                   step={f.type === "number" ? "0.01" : undefined}
                   defaultValue={f.type === "date" ? toDateInputValue(current) : current != null ? String(current) : ""}
+                  required={f.required}
                   className="input"
                 />
               )}

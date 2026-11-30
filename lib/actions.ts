@@ -120,6 +120,7 @@ export async function createRecordAction(typeKey: string, formData: FormData): P
     const raw = formData.get(field.name);
     let value: unknown = raw === null ? null : String(raw);
     if (value === "") value = null;
+    if (field.required && value === null) throw new Error(`${field.label} is required.`);
     if (field.type === "number" && value !== null) value = Number(value);
     columns.push(field.name);
     values.push(value);
@@ -165,6 +166,7 @@ export async function updateRecordAction(
     const raw = formData.get(field.name);
     let value: unknown = raw === null ? null : String(raw);
     if (value === "") value = null;
+    if (field.required && value === null) throw new Error(`${field.label} is required.`);
     if (field.type === "number" && value !== null) value = Number(value);
     sets.push(`${field.name} = $${i++}`);
     values.push(value);
