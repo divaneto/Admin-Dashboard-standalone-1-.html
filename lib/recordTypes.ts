@@ -77,8 +77,8 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     fields: [
       { name: "payment_stage", label: "Payment stage / invoice reference", type: "text", required: true },
       { name: "status", label: "Status", type: "select", options: ["Planned", "Invoiced", "Paid"], default: "Planned" },
-      { name: "stage_amount", label: "Stage amount (€)", type: "number" },
-      { name: "amount_received", label: "Amount received (€)", type: "number" },
+      { name: "stage_amount", label: "Stage amount (€)", type: "number", default: "0" },
+      { name: "amount_received", label: "Amount received (€)", type: "number", default: "0" },
       { name: "due_date", label: "Due date", type: "date" },
       { name: "last_payment_received_date", label: "Last payment received", type: "date" },
       { name: "invoice_reference", label: "Invoice reference, terms and notes", type: "textarea" },
