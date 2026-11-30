@@ -257,3 +257,16 @@ INSERT INTO site_photos (project_id, title, taken_on, location_caption)
   FROM projects p
   WHERE p.project_name = 'Adrian'
     AND NOT EXISTS (SELECT 1 FROM site_photos sp WHERE sp.project_id = p.id AND sp.title = 'Skim');
+
+-- Request identity lock-down: a share link now carries the recipient's own
+-- name/email, set once by the owner at creation time, so every request
+-- submitted through that link is attributed to a fixed identity rather than
+-- free text the visitor could type. ADD COLUMN IF NOT EXISTS so this applies
+-- to the already-live production schema, not just a fresh database.
+ALTER TABLE project_share_links ADD COLUMN IF NOT EXISTS recipient_name TEXT;
+ALTER TABLE project_share_links ADD COLUMN IF NOT EXISTS recipient_email TEXT;
+ALTER TABLE project_requests ADD COLUMN IF NOT EXISTS requester_email TEXT;
+
+-- Who performed a logged action (owner's email, or "name <email>" for a
+-- stakeholder submission) — audit_events had no actor column before.
+ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS actor TEXT;

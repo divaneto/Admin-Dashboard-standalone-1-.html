@@ -30,6 +30,13 @@ export interface SharedProject {
 export interface ResolvedShareLink {
   linkId: string;
   label: string;
+  // Backward-compat shim: a handful of test links predate recipient_name/
+  // recipient_email and only have a label. recipientName falls back to the
+  // label (and recipientEmail to "") for those so the public page and the
+  // request action never crash — new links always collect both as required
+  // fields, this fallback is not the intended design.
+  recipientName: string;
+  recipientEmail: string;
   project: SharedProject;
 }
 
@@ -38,6 +45,8 @@ export async function resolveShareToken(token: string): Promise<ResolvedShareLin
   const row = await queryOne<{
     link_id: string;
     label: string;
+    recipient_name: string | null;
+    recipient_email: string | null;
     revoked: boolean;
     project_id: string;
     project_name: string;
@@ -47,7 +56,7 @@ export async function resolveShareToken(token: string): Promise<ResolvedShareLin
     next_action: string | null;
     follow_up_date: string | null;
   }>(
-    `SELECT l.id AS link_id, l.label, l.revoked,
+    `SELECT l.id AS link_id, l.label, l.recipient_name, l.recipient_email, l.revoked,
             p.id AS project_id, p.project_name, p.stage, p.site_address,
             p.scope_notes, p.next_action, p.follow_up_date
      FROM project_share_links l
@@ -59,6 +68,8 @@ export async function resolveShareToken(token: string): Promise<ResolvedShareLin
   return {
     linkId: row.link_id,
     label: row.label,
+    recipientName: row.recipient_name || row.label || "Unknown recipient",
+    recipientEmail: row.recipient_email || "",
     project: {
       id: row.project_id,
       project_name: row.project_name,
@@ -72,8 +83,16 @@ export async function resolveShareToken(token: string): Promise<ResolvedShareLin
 }
 
 export async function listShareLinks(projectId: string) {
-  return query<{ id: string; token: string; label: string; revoked: boolean; created_at: string }>(
-    "SELECT id, token, label, revoked, created_at FROM project_share_links WHERE project_id = $1 ORDER BY created_at DESC",
+  return query<{
+    id: string;
+    token: string;
+    label: string;
+    recipient_name: string | null;
+    recipient_email: string | null;
+    revoked: boolean;
+    created_at: string;
+  }>(
+    "SELECT id, token, label, recipient_name, recipient_email, revoked, created_at FROM project_share_links WHERE project_id = $1 ORDER BY created_at DESC",
     [projectId]
   );
 }

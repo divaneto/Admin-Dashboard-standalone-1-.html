@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query, queryOne, ensureSchema } from "./db";
 import { RECORD_TYPES, MAX_ATTACHMENT_BYTES } from "./recordTypes";
-import { verifyLogin, createSession, destroySession, requireSession } from "./auth";
+import { verifyLogin, createSession, destroySession, requireSession, requireSessionEmail } from "./auth";
 import { generateShareToken, resolveShareToken } from "./share";
 
 const MAX_REQUEST_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -370,16 +370,20 @@ export async function updateTemplateAction(templateId: string, formData: FormDat
 // ---- Project share links (stakeholders) ----
 
 export async function createShareLinkAction(projectId: string, formData: FormData): Promise<void> {
-  await requireSession();
-  const label = String(formData.get("label") || "").trim();
+  const actorEmail = await requireSessionEmail();
+  const recipientName = String(formData.get("recipient_name") || "").trim();
+  const recipientEmail = String(formData.get("recipient_email") || "").trim();
+  if (!recipientName || !recipientEmail) throw new Error("Recipient name and email are required.");
+  const label = String(formData.get("label") || "").trim() || recipientName;
   const token = generateShareToken();
   await query(
-    "INSERT INTO project_share_links (project_id, token, label) VALUES ($1,$2,$3)",
-    [projectId, token, label || "Untitled link"]
+    "INSERT INTO project_share_links (project_id, token, label, recipient_name, recipient_email) VALUES ($1,$2,$3,$4,$5)",
+    [projectId, token, label, recipientName, recipientEmail]
   );
-  await query("INSERT INTO audit_events (entity_type, entity_id, action, details) VALUES ('share_link',$1,'create',$2)", [
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('share_link',$1,'create',$2,$3)", [
     projectId,
-    JSON.stringify({ label }),
+    JSON.stringify({ label, recipientName, recipientEmail }),
+    actorEmail,
   ]);
   revalidatePath(`/projects/${projectId}`);
 }
@@ -399,15 +403,17 @@ export async function setShareLinkRevokedAction(
 }
 
 // Public — authenticated only by possessing a valid, non-revoked token.
-// Never takes a project id from the caller: the token alone decides which
-// project the request is filed against.
+// Never takes a project id OR a requester identity from the caller: the
+// token alone decides which project the request is filed against, and the
+// name/email are always the link's own stored recipient_name/recipient_email
+// — there is no field on the public form the visitor can use to override
+// who they're submitting as.
 export async function submitShareRequestAction(token: string, formData: FormData): Promise<void> {
   const resolved = await resolveShareToken(token);
   if (!resolved) throw new Error("This link is no longer valid.");
 
-  const requesterName = String(formData.get("requester_name") || "").trim();
   const message = String(formData.get("message") || "").trim();
-  if (!requesterName || !message) throw new Error("Name and message are required.");
+  if (!message) throw new Error("Message is required.");
 
   let photoName: string | null = null;
   let photoMime: string | null = null;
@@ -420,17 +426,61 @@ export async function submitShareRequestAction(token: string, formData: FormData
     photoMime = photo.type || "application/octet-stream";
   }
 
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO project_requests (project_id, share_link_id, requester_name, requester_email, message, photo_name, photo_mime, photo_data)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [resolved.project.id, resolved.linkId, resolved.recipientName, resolved.recipientEmail, message, photoName, photoMime, photoBuf]
+  );
   await query(
-    `INSERT INTO project_requests (project_id, share_link_id, requester_name, message, photo_name, photo_mime, photo_data)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [resolved.project.id, resolved.linkId, requesterName, message, photoName, photoMime, photoBuf]
+    "INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('request',$1,'create',$2,$3)",
+    [
+      row?.id,
+      JSON.stringify({ via: "share_link", label: resolved.label }),
+      `${resolved.recipientName} <${resolved.recipientEmail}>`,
+    ]
   );
   redirect(`/share/${token}?sent=1`);
 }
 
+// Owner-side: file a request manually against any project. The requester
+// identity is always the logged-in owner's own email — not a field in the
+// form, so it can't be changed per submission.
+export async function createManualRequestAction(formData: FormData): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  const projectId = String(formData.get("project_id") || "");
+  const message = String(formData.get("message") || "").trim();
+  if (!projectId || !message) throw new Error("Project and message are required.");
+
+  let photoName: string | null = null;
+  let photoMime: string | null = null;
+  let photoBuf: Buffer | null = null;
+  const photo = formData.get("photo");
+  if (photo instanceof File && photo.size > 0) {
+    if (photo.size > MAX_REQUEST_PHOTO_BYTES) throw new Error("Photo exceeds 8 MB limit");
+    photoBuf = Buffer.from(await photo.arrayBuffer());
+    photoName = photo.name;
+    photoMime = photo.type || "application/octet-stream";
+  }
+
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO project_requests (project_id, requester_name, requester_email, message, photo_name, photo_mime, photo_data)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [projectId, actorEmail, actorEmail, message, photoName, photoMime, photoBuf]
+  );
+  await query(
+    "INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('request',$1,'create',$2,$3)",
+    [row?.id, JSON.stringify({ via: "owner" }), actorEmail]
+  );
+  revalidatePath("/requests");
+}
+
 export async function setRequestStatusAction(requestId: string, projectId: string, status: string): Promise<void> {
-  await requireSession();
+  const actorEmail = await requireSessionEmail();
   await query("UPDATE project_requests SET status = $1 WHERE id = $2", [status, requestId]);
+  await query(
+    "INSERT INTO audit_events (entity_type, entity_id, action, details, actor) VALUES ('request',$1,'status_change',$2,$3)",
+    [requestId, JSON.stringify({ status }), actorEmail]
+  );
   revalidatePath("/requests");
   revalidatePath(`/projects/${projectId}`);
 }

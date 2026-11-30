@@ -6,6 +6,8 @@ interface ShareLinkRow {
   id: string;
   token: string;
   label: string;
+  recipient_name: string | null;
+  recipient_email: string | null;
   revoked: boolean;
   created_at: string;
 }
@@ -49,8 +51,8 @@ export function ShareLinksCard({
         <div>
           <h2 className="font-semibold">Share links</h2>
           <p className="text-xs text-gray-500">
-            Each link shows only this project&apos;s progress — no prices, no other projects. Create one per
-            stakeholder (architect, engineer, client, etc.) so you can tell them apart and revoke individually.
+            Each link shows only this project&apos;s progress — no prices, no other projects. Requests submitted
+            through a link are always attributed to the recipient below — they can&apos;t type a different name.
           </p>
         </div>
       </div>
@@ -59,16 +61,12 @@ export function ShareLinksCard({
         action={async (formData: FormData) => {
           await createAction(formData);
         }}
-        className="mb-4 flex gap-2"
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]"
       >
-        <input
-          name="label"
-          placeholder="Who is this link for? e.g. Architect – Jane"
-          className="input flex-1"
-          required
-        />
+        <input name="recipient_name" placeholder="Recipient name, e.g. Jane (architect)" className="input" required />
+        <input name="recipient_email" type="email" placeholder="Recipient email" className="input" required />
         <button type="submit" className="btn-primary whitespace-nowrap">
-          🔗 Share link
+          🔗 Create link
         </button>
       </form>
 
@@ -86,7 +84,12 @@ export function ShareLinksCard({
               }`}
             >
               <div className="min-w-0">
-                <div className="font-medium">{link.label || "Untitled link"}</div>
+                <div className="font-medium">
+                  {link.recipient_name || link.label || "Untitled link"}
+                  {link.recipient_email ? (
+                    <span className="ml-1 font-normal text-gray-500">({link.recipient_email})</span>
+                  ) : null}
+                </div>
                 <div className="truncate text-xs text-gray-500">
                   {link.revoked ? "Revoked" : shareUrl(link.token)}
                 </div>

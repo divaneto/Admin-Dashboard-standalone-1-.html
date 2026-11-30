@@ -160,9 +160,9 @@ export default async function SharePage({
             </div>
           ) : (
             <form action={submitShareRequestAction.bind(null, token)} encType="multipart/form-data" className="space-y-3">
-              <div>
-                <label className="label">Your name</label>
-                <input name="requester_name" required className="input" />
+              <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
+                Submitting as <span className="font-medium text-gray-900">{resolved.recipientName}</span>
+                {resolved.recipientEmail ? ` (${resolved.recipientEmail})` : ""}
               </div>
               <div>
                 <label className="label">Message</label>

@@ -110,3 +110,11 @@ export async function requireSession(): Promise<string> {
   if (!userId) throw new Error("UNAUTHENTICATED");
   return userId;
 }
+
+// For audit/attribution: the logged-in owner's email, fixed and never a
+// field the owner can override when filing a request manually.
+export async function requireSessionEmail(): Promise<string> {
+  const userId = await requireSession();
+  const row = await queryOne<{ email: string }>("SELECT email FROM users WHERE id = $1", [userId]);
+  return row?.email || "owner";
+}
