@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/out_Admin Dashboard (standalone).html" }
+  ]
+}
