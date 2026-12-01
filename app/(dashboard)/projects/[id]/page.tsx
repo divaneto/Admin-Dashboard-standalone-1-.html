@@ -119,12 +119,12 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{project.project_name}</h1>
           <p className="text-gray-500">{project.site_address || "—"}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a href={`/api/export/project/${project.id}`} className="btn-secondary">⬇ Export project</a>
           <form action={duplicateProjectAction.bind(null, project.id)}>
             <button type="submit" className="btn-secondary">⧉ Duplicate project</button>

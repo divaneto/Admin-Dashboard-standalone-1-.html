@@ -28,12 +28,12 @@ export async function GlobalRecordList({ typeKey, q = "" }: { typeKey: string; q
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">{def.label}s</h1>
           <p className="text-sm text-gray-500">Search and update {def.label.toLowerCase()}s.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a href={`/api/export/records/${typeKey}`} className="btn-secondary">⬇ Export CSV</a>
           <ModalTrigger buttonLabel={`+ New ${def.label.toLowerCase()}`} title={`New ${def.label.toLowerCase()}`}>
             <AddRecordFlow projects={projects} onlyType={typeKey} />

@@ -47,12 +47,12 @@ export default async function ContactsPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">Contacts</h1>
           <p className="text-sm text-gray-500">Search and update contacts.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a href="/api/export/contacts" className="btn-secondary">⬇ Export CSV</a>
           <ImportButton entity="contact" label="Import CSV" />
           <ModalTrigger buttonLabel="+ New record" title="New contact">
