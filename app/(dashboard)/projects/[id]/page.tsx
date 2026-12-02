@@ -33,6 +33,7 @@ import { listShareLinks } from "@/lib/share";
 import { ShareLinksCard } from "@/components/ShareLinksCard";
 import { PeopleCard } from "@/components/PeopleCard";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RecordTitleWithTooltip } from "@/components/RecordTitleWithTooltip";
 
 const STATUS_FIELD: Record<string, string> = {
   enquiry: "status",
@@ -272,7 +273,7 @@ function RecordRow({
   return (
     <li className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-3 py-2.5 hover:bg-gray-50">
       <div className="min-w-0">
-        <div className="font-medium">{title}</div>
+        <RecordTitleWithTooltip title={title} content={record[def.contentField]} />
         <div className="truncate text-xs text-gray-500">
           {def.label} · {formatDateIE(record.created_at as string)}
         </div>

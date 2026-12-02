@@ -18,6 +18,7 @@ export interface RecordTypeDef {
   table: string;
   label: string;
   titleField: string; // which field is the "title" shown in history lists
+  contentField: string; // the long free-text field shown in the hover tooltip over the title
   fields: FieldDef[];
   hasAttachment: boolean;
 }
@@ -28,6 +29,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "enquiries",
     label: "Enquiry",
     titleField: "title",
+    contentField: "scope_requirements",
     hasAttachment: false,
     fields: [
       { name: "title", label: "Enquiry title", type: "text", required: true },
@@ -43,6 +45,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "quotations",
     label: "Quotation",
     titleField: "title",
+    contentField: "scope_exclusions_terms",
     hasAttachment: true,
     fields: [
       { name: "title", label: "Quotation reference / title", type: "text", required: true },
@@ -58,6 +61,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "variations",
     label: "Variation",
     titleField: "title",
+    contentField: "scope_measurements_decision",
     hasAttachment: false,
     fields: [
       { name: "title", label: "Variation reference / title", type: "text", required: true },
@@ -73,6 +77,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "stage_payments",
     label: "Stage payment",
     titleField: "payment_stage",
+    contentField: "invoice_reference",
     hasAttachment: true,
     fields: [
       { name: "payment_stage", label: "Payment stage / invoice reference", type: "text", required: true },
@@ -89,6 +94,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "tasks",
     label: "Task",
     titleField: "title",
+    contentField: "notes",
     hasAttachment: false,
     fields: [
       { name: "title", label: "Task / next action", type: "text", required: true },
@@ -103,6 +109,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "documents",
     label: "Document",
     titleField: "title",
+    contentField: "notes_content",
     hasAttachment: true,
     fields: [
       { name: "title", label: "Document title", type: "text", required: true },
@@ -117,6 +124,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "site_photos",
     label: "Site photo",
     titleField: "title",
+    contentField: "location_caption",
     hasAttachment: true,
     fields: [
       { name: "title", label: "Photo title", type: "text", required: true },
@@ -129,6 +137,7 @@ export const RECORD_TYPES: Record<string, RecordTypeDef> = {
     table: "communications",
     label: "Communication",
     titleField: "subject",
+    contentField: "message_minutes_decision",
     hasAttachment: true,
     fields: [
       { name: "subject", label: "Subject", type: "text", required: true },

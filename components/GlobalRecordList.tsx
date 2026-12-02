@@ -6,6 +6,7 @@ import { ModalTrigger } from "@/components/Modal";
 import { AddRecordFlow } from "@/components/AddRecordFlow";
 import { EditRecordFlow } from "@/components/EditRecordFlow";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RecordTitleWithTooltip } from "@/components/RecordTitleWithTooltip";
 import { deleteRecordAction } from "@/lib/actions";
 
 export async function GlobalRecordList({ typeKey, q = "" }: { typeKey: string; q?: string }) {
@@ -54,7 +55,10 @@ export async function GlobalRecordList({ typeKey, q = "" }: { typeKey: string; q
             {rows.map((r) => (
               <li key={String(r.id)} className="flex items-center justify-between rounded-lg border border-gray-100 px-3 py-2.5 hover:bg-gray-50">
                 <div>
-                  <div className="font-medium">{String(r[def.titleField] ?? def.label)}</div>
+                  <RecordTitleWithTooltip
+                    title={String(r[def.titleField] ?? def.label)}
+                    content={r[def.contentField]}
+                  />
                   <div className="text-xs text-gray-500">
                     <Link href={`/projects/${r.project_id}`} className="hover:underline">
                       {String(r.project_name)}
