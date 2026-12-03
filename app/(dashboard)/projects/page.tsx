@@ -17,6 +17,7 @@ import { createProjectAction } from "@/lib/actions";
 import { ModalTrigger } from "@/components/Modal";
 import { ProjectFields } from "@/components/ProjectFields";
 import { ImportButton } from "@/components/ImportButton";
+import { stagePillClasses } from "@/lib/projectStages";
 
 type ProjectRow = {
   id: string;
@@ -165,7 +166,7 @@ export default async function ProjectsPage({
                 <div className="font-semibold">{p.project_name}</div>
                 <div className="text-sm text-gray-500">{p.site_address || "—"}</div>
                 <div className="mt-2 flex items-center gap-2 text-xs">
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">{p.stage}</span>
+                  <span className={`rounded-full px-2 py-0.5 font-medium ${stagePillClasses(p.stage)}`}>{p.stage}</span>
                   <span className="text-gray-500">{formatEUR(Number(p.contract_value))}</span>
                 </div>
                 <div className="mt-2 text-xs text-gray-500">Outstanding {formatEUR(outstanding)} · Extras {formatEUR(pendingVar)}</div>
@@ -197,7 +198,7 @@ export default async function ProjectsPage({
                     </td>
                     <td className="py-2.5 pr-4 text-gray-600">{p.site_address || "—"}</td>
                     <td className="py-2.5 pr-4">
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{p.stage}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${stagePillClasses(p.stage)}`}>{p.stage}</span>
                     </td>
                     <td className="py-2.5 pr-4">{formatEUR(Number(p.contract_value))}</td>
                     <td className="py-2.5 pr-4">{formatEUR(pendingVar)}</td>

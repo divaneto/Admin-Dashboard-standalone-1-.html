@@ -1,3 +1,5 @@
+import { PROJECT_STAGES } from "@/lib/projectStages";
+
 export function ProjectFields({ defaults }: { defaults?: Record<string, string> }) {
   const d = defaults || {};
   return (
@@ -17,11 +19,9 @@ export function ProjectFields({ defaults }: { defaults?: Record<string, string> 
       <div>
         <label className="label">Project stage</label>
         <select name="stage" defaultValue={d.stage || "Live"} className="input">
-          <option>Live</option>
-          <option>Enquiry</option>
-          <option>Quoted</option>
-          <option>Complete</option>
-          <option>On hold</option>
+          {PROJECT_STAGES.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
         </select>
       </div>
       <div>
