@@ -52,21 +52,34 @@ export async function queryOne<T extends QueryResultRow = QueryResultRow>(
 
 let migrated = false;
 
-// Runs every *.sql file in migrations/, in filename order (001_, 002_, ...).
-// Every statement in every migration file is written to be idempotent
-// (CREATE TABLE IF NOT EXISTS, ADD COLUMN IF NOT EXISTS, INSERT ... WHERE
-// NOT EXISTS / ON CONFLICT DO NOTHING) because this runs on every cold
-// start, against whichever database the running deployment is configured
-// for — there is no separate migration-runner step.
+// Runs every *.sql file in migrations/, in filename order (001_, 002_, ...),
+// against whichever database the running deployment is configured for —
+// there is no separate migration-runner step. `migrated` only guards this
+// within one process; a serverless cold start resets it, so each file's
+// filename is also recorded in schema_migrations and never re-run once
+// applied. That's required, not just tidy: a migration can contain a
+// one-time DESTRUCTIVE statement (e.g. dropping a conflicting legacy
+// table) that is only safe to run once — re-running it on every cold start
+// silently wiped the real employees table repeatedly until this tracking
+// was added. Every statement should still be written idempotently
+// (CREATE TABLE IF NOT EXISTS, ON CONFLICT DO NOTHING, ...) as a second
+// line of defense, but this tracking is the real guarantee.
 export async function ensureSchema(): Promise<void> {
   if (migrated) return;
+  await getPool().query(
+    "CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+  );
   const fs = await import("fs/promises");
   const path = await import("path");
   const dir = path.join(process.cwd(), "migrations");
   const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const appliedRows = await query<{ filename: string }>("SELECT filename FROM schema_migrations");
+  const applied = new Set(appliedRows.map((r) => r.filename));
   for (const file of files) {
+    if (applied.has(file)) continue;
     const sql = await fs.readFile(path.join(dir, file), "utf8");
     await getPool().query(sql);
+    await query("INSERT INTO schema_migrations (filename) VALUES ($1)", [file]);
   }
   migrated = true;
 }
