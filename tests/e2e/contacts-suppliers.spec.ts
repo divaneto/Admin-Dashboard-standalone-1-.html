@@ -64,15 +64,36 @@ test("linking a contact and a supplier to a project, then unlinking", async ({ p
 
   await createProjectViaUi(page, uniqueName("E2E People Project"));
 
-  const peopleCard = page.locator(".card", { has: page.getByRole("heading", { name: "People" }) });
-  await peopleCard.locator('select[name="contact_id"]').selectOption({ label: contactName });
-  await peopleCard.getByRole("button", { name: "+ Link contact" }).click();
+  const contactsCard = page.locator(".card", { has: page.getByRole("heading", { name: "Contacts" }) });
+  await contactsCard.locator('select[name="contact_id"]').selectOption({ label: contactName });
+  await contactsCard.getByRole("button", { name: "+ Link contact" }).click();
   await expect(page.getByText(contactName)).toBeVisible();
 
-  await peopleCard.locator('select[name="supplier_id"]').selectOption({ label: supplierName });
-  await peopleCard.getByRole("button", { name: "+ Link subcontractor" }).click();
+  const staffCard = page.locator(".card", { has: page.getByRole("heading", { name: "Staff on site" }) });
+  await staffCard.locator('select[name="supplier_id"]').selectOption({ label: supplierName });
+  await staffCard.getByRole("button", { name: "+ Link subcontractor" }).click();
   await expect(page.getByText(supplierName)).toBeVisible();
 
-  await peopleCard.locator("li", { hasText: contactName }).getByRole("button", { name: "Unlink" }).click();
-  await expect(peopleCard.locator("li", { hasText: contactName })).toHaveCount(0);
+  await contactsCard.locator("li", { hasText: contactName }).getByRole("button", { name: "Unlink" }).click();
+  await expect(contactsCard.locator("li", { hasText: contactName })).toHaveCount(0);
+});
+
+test("linking a company employee to a project, then unlinking", async ({ page }) => {
+  const employeeName = uniqueName("E2E Linkable Employee");
+
+  await page.goto("/employees");
+  await page.getByRole("button", { name: "+ New employee" }).click();
+  await field(modal(page, "New employee"), "full_name").fill(employeeName);
+  await modal(page, "New employee").getByRole("button", { name: "Save record" }).click();
+  await page.waitForURL("**/employees");
+
+  await createProjectViaUi(page, uniqueName("E2E Staff Project"));
+
+  const staffCard = page.locator(".card", { has: page.getByRole("heading", { name: "Staff on site" }) });
+  await staffCard.locator('select[name="employee_id"]').selectOption({ label: employeeName });
+  await staffCard.getByRole("button", { name: "+ Link employee" }).click();
+  await expect(page.getByText(employeeName)).toBeVisible();
+
+  await staffCard.locator("li", { hasText: employeeName }).getByRole("button", { name: "Unlink" }).click();
+  await expect(staffCard.locator("li", { hasText: employeeName })).toHaveCount(0);
 });

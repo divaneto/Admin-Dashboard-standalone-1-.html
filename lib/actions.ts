@@ -409,7 +409,8 @@ export async function updateEmployeeAction(id: string, formData: FormData): Prom
 
 export async function deleteEmployeeAction(id: string): Promise<void> {
   const actorEmail = await requireSessionEmail();
-  // timesheet_entries rows cascade-delete per the FK's ON DELETE CASCADE.
+  // timesheet_entries and project_employees rows cascade-delete per their
+  // FKs' ON DELETE CASCADE.
   await query("DELETE FROM employees WHERE id=$1", [id]);
   await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('employee',$1,'delete',$2)", [
     id,
@@ -497,6 +498,24 @@ export async function linkSupplierToProjectAction(projectId: string, formData: F
 export async function unlinkSupplierFromProjectAction(projectId: string, supplierId: string): Promise<void> {
   await requireSession();
   await query("DELETE FROM project_suppliers WHERE project_id=$1 AND supplier_id=$2", [projectId, supplierId]);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function linkEmployeeToProjectAction(projectId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const employeeId = String(formData.get("employee_id") || "");
+  if (!employeeId) throw new Error("Employee is required");
+  await query(
+    "INSERT INTO project_employees (project_id, employee_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+    [projectId, employeeId]
+  );
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/projects/${projectId}`);
+}
+
+export async function unlinkEmployeeFromProjectAction(projectId: string, employeeId: string): Promise<void> {
+  await requireSession();
+  await query("DELETE FROM project_employees WHERE project_id=$1 AND employee_id=$2", [projectId, employeeId]);
   revalidatePath(`/projects/${projectId}`);
 }
 

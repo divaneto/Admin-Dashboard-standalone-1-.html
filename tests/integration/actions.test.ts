@@ -21,6 +21,8 @@ import {
   updateEmployeeAction,
   deleteEmployeeAction,
   saveTimesheetWeekAction,
+  linkEmployeeToProjectAction,
+  unlinkEmployeeFromProjectAction,
   linkContactToProjectAction,
   unlinkContactFromProjectAction,
   linkSupplierToProjectAction,
@@ -467,6 +469,39 @@ describe("lib/actions", () => {
         [projectId]
       );
       expect(Number(row?.count)).toBe(2);
+    });
+
+    it("links and unlinks an employee to a project", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Staffed Employee') RETURNING id"
+      );
+      await captureRedirect(linkEmployeeToProjectAction(projectId, fd({ employee_id: employee!.id })));
+      expect(
+        await queryOne("SELECT 1 FROM project_employees WHERE project_id=$1 AND employee_id=$2", [
+          projectId,
+          employee!.id,
+        ])
+      ).not.toBeNull();
+
+      await unlinkEmployeeFromProjectAction(projectId, employee!.id);
+      expect(
+        await queryOne("SELECT 1 FROM project_employees WHERE project_id=$1 AND employee_id=$2", [
+          projectId,
+          employee!.id,
+        ])
+      ).toBeNull();
+    });
+
+    it("deleting an employee un-links it from projects without deleting the project", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('Y') RETURNING id");
+      await query("INSERT INTO project_employees (project_id, employee_id) VALUES ($1,$2)", [projectId, employee!.id]);
+      await captureRedirect(deleteEmployeeAction(employee!.id));
+      expect(await queryOne("SELECT 1 FROM projects WHERE id=$1", [projectId])).not.toBeNull();
+      expect(await queryOne("SELECT 1 FROM project_employees WHERE employee_id=$1", [employee!.id])).toBeNull();
     });
   });
 

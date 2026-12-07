@@ -27,11 +27,14 @@ import {
   unlinkContactFromProjectAction,
   linkSupplierToProjectAction,
   unlinkSupplierFromProjectAction,
+  linkEmployeeToProjectAction,
+  unlinkEmployeeFromProjectAction,
 } from "@/lib/actions";
 import { ProjectFields } from "@/components/ProjectFields";
 import { listShareLinks } from "@/lib/share";
 import { ShareLinksCard } from "@/components/ShareLinksCard";
 import { PeopleCard } from "@/components/PeopleCard";
+import { StaffOnSiteCard } from "@/components/StaffOnSiteCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RecordTitleWithTooltip } from "@/components/RecordTitleWithTooltip";
 
@@ -111,6 +114,18 @@ export default async function ProjectDetailPage({
      ORDER BY company_name`,
     [id]
   );
+  const linkedEmployees = await query<{ id: string; full_name: string; role: string | null; phone: string | null }>(
+    `SELECT e.id, e.full_name, e.role, e.phone
+     FROM employees e JOIN project_employees pe ON pe.employee_id = e.id
+     WHERE pe.project_id = $1 ORDER BY e.full_name`,
+    [id]
+  );
+  const availableEmployees = await query<{ id: string; full_name: string; role: string | null; phone: string | null }>(
+    `SELECT id, full_name, role, phone FROM employees
+     WHERE active AND id NOT IN (SELECT employee_id FROM project_employees WHERE project_id = $1)
+     ORDER BY full_name`,
+    [id]
+  );
 
   return (
     <div className="space-y-6">
@@ -186,10 +201,17 @@ export default async function ProjectDetailPage({
         projectId={project.id}
         linkedContacts={linkedContacts}
         availableContacts={availableContacts}
-        linkedSuppliers={linkedSuppliers}
-        availableSuppliers={availableSuppliers}
         linkContactAction={linkContactToProjectAction.bind(null, project.id)}
         unlinkContactAction={unlinkContactFromProjectAction.bind(null, project.id)}
+      />
+
+      <StaffOnSiteCard
+        linkedEmployees={linkedEmployees}
+        availableEmployees={availableEmployees}
+        linkedSuppliers={linkedSuppliers}
+        availableSuppliers={availableSuppliers}
+        linkEmployeeAction={linkEmployeeToProjectAction.bind(null, project.id)}
+        unlinkEmployeeAction={unlinkEmployeeFromProjectAction.bind(null, project.id)}
         linkSupplierAction={linkSupplierToProjectAction.bind(null, project.id)}
         unlinkSupplierAction={unlinkSupplierFromProjectAction.bind(null, project.id)}
       />

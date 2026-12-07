@@ -37,6 +37,7 @@ const TABLES = [
   "timesheet_entries",
   "project_contacts",
   "project_suppliers",
+  "project_employees",
   "projects",
   "contacts",
   "suppliers_trades",
