@@ -17,6 +17,10 @@ import {
   deleteContactAction,
   createSupplierAction,
   deleteSupplierAction,
+  createEmployeeAction,
+  updateEmployeeAction,
+  deleteEmployeeAction,
+  saveTimesheetWeekAction,
   linkContactToProjectAction,
   unlinkContactFromProjectAction,
   linkSupplierToProjectAction,
@@ -353,6 +357,116 @@ describe("lib/actions", () => {
       await captureRedirect(deleteContactAction(contact!.id));
       expect(await queryOne("SELECT 1 FROM projects WHERE id=$1", [projectId])).not.toBeNull();
       expect(await queryOne("SELECT 1 FROM project_contacts WHERE contact_id=$1", [contact!.id])).toBeNull();
+    });
+  });
+
+  describe("employees & timesheet (WRC)", () => {
+    it("employee CRUD round-trip, including the active flag", async () => {
+      await loginAsOwner();
+      await captureRedirect(createEmployeeAction(fd({ full_name: "Site Worker" })));
+      const employee = await queryOne<{ id: string; full_name: string; active: boolean }>(
+        "SELECT id, full_name, active FROM employees"
+      );
+      expect(employee?.full_name).toBe("Site Worker");
+      expect(employee?.active).toBe(true);
+
+      // No "active" field in the submitted form == the checkbox was
+      // unchecked by the browser, so this must turn active off.
+      await captureRedirect(updateEmployeeAction(employee!.id, fd({ full_name: "Site Worker" })));
+      expect((await queryOne<{ active: boolean }>("SELECT active FROM employees WHERE id=$1", [employee!.id]))?.active).toBe(
+        false
+      );
+
+      await captureRedirect(deleteEmployeeAction(employee!.id));
+      expect(await queryOne("SELECT 1 FROM employees WHERE id=$1", [employee!.id])).toBeNull();
+    });
+
+    it("deleting an employee cascades their timesheet rows without touching the project", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('X') RETURNING id");
+      await query("INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,'2026-11-02',8)", [
+        employee!.id,
+        projectId,
+      ]);
+      await captureRedirect(deleteEmployeeAction(employee!.id));
+      expect(await queryOne("SELECT 1 FROM projects WHERE id=$1", [projectId])).not.toBeNull();
+      expect(await queryOne("SELECT 1 FROM timesheet_entries WHERE employee_id=$1", [employee!.id])).toBeNull();
+    });
+
+    it("saveTimesheetWeekAction upserts logged hours and deletes cleared cells", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Worker') RETURNING id"
+      );
+
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          projectId,
+          fd({
+            week_start: "2026-11-02",
+            [`hours__${employee!.id}__2026-11-02`]: "8",
+            [`hours__${employee!.id}__2026-11-03`]: "7.5",
+          })
+        )
+      );
+      const logged = await query<{ work_date: string; hours_worked: string }>(
+        "SELECT work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE employee_id=$1 ORDER BY work_date",
+        [employee!.id]
+      );
+      expect(logged).toHaveLength(2);
+      expect(Number(logged[0].hours_worked)).toBe(8);
+      expect(Number(logged[1].hours_worked)).toBe(7.5);
+
+      // Re-saving the same week with one cell corrected and one cell
+      // cleared must upsert the first and delete the second, not just add.
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          projectId,
+          fd({
+            week_start: "2026-11-02",
+            [`hours__${employee!.id}__2026-11-02`]: "4",
+            [`hours__${employee!.id}__2026-11-03`]: "",
+          })
+        )
+      );
+      const after = await query<{ work_date: string; hours_worked: string }>(
+        "SELECT work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE employee_id=$1",
+        [employee!.id]
+      );
+      expect(after).toHaveLength(1);
+      expect(after[0].work_date.slice(0, 10)).toBe("2026-11-02");
+      expect(Number(after[0].hours_worked)).toBe(4);
+    });
+
+    it("on-site headcount for a project/day counts distinct employees only", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const otherProjectId = await makeProject("Other Project");
+      const a = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('A') RETURNING id");
+      const b = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('B') RETURNING id");
+
+      await query(
+        "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,CURRENT_DATE,8), ($3,$2,CURRENT_DATE,4)",
+        [a!.id, projectId, b!.id]
+      );
+      // A different project's hours today, and this project's hours on a
+      // different day, must not be counted.
+      await query(
+        "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,CURRENT_DATE,8)",
+        [a!.id, otherProjectId]
+      );
+      await query(
+        "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,'2020-01-01',8)",
+        [b!.id, projectId]
+      );
+
+      const row = await queryOne<{ count: string }>(
+        "SELECT COUNT(DISTINCT employee_id)::text AS count FROM timesheet_entries WHERE project_id=$1 AND work_date=CURRENT_DATE",
+        [projectId]
+      );
+      expect(Number(row?.count)).toBe(2);
     });
   });
 

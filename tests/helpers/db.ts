@@ -34,11 +34,13 @@ const TABLES = [
   "variations",
   "quotations",
   "enquiries",
+  "timesheet_entries",
   "project_contacts",
   "project_suppliers",
   "projects",
   "contacts",
   "suppliers_trades",
+  "employees",
   "users",
 ];
 

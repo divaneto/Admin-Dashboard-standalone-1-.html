@@ -30,6 +30,7 @@ const NAV = [
       { href: "/site-photos", label: "Site photos", icon: "🖼️" },
       { href: "/contacts", label: "Contacts", icon: "👤" },
       { href: "/suppliers", label: "Suppliers & trades", icon: "🧰" },
+      { href: "/employees", label: "Employees", icon: "🦺" },
       { href: "/templates", label: "Templates", icon: "📋" },
     ],
   },

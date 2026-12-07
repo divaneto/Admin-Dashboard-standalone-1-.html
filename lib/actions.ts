@@ -369,6 +369,99 @@ export async function deleteSupplierAction(id: string): Promise<void> {
   redirect("/suppliers");
 }
 
+// ---- Employees & Timesheet (WRC) ----
+
+export async function createEmployeeAction(formData: FormData): Promise<void> {
+  await requireSession();
+  await query(
+    "INSERT INTO employees (full_name, role, phone, email, active, notes) VALUES ($1,$2,$3,$4,$5,$6)",
+    [
+      String(formData.get("full_name") || ""),
+      String(formData.get("role") || "") || null,
+      String(formData.get("phone") || "") || null,
+      String(formData.get("email") || "") || null,
+      true,
+      String(formData.get("notes") || "") || null,
+    ]
+  );
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+export async function updateEmployeeAction(id: string, formData: FormData): Promise<void> {
+  await requireSession();
+  await query(
+    "UPDATE employees SET full_name=$1, role=$2, phone=$3, email=$4, active=$5, notes=$6, updated_at=now() WHERE id=$7",
+    [
+      String(formData.get("full_name") || ""),
+      String(formData.get("role") || "") || null,
+      String(formData.get("phone") || "") || null,
+      String(formData.get("email") || "") || null,
+      formData.get("active") === "on",
+      String(formData.get("notes") || "") || null,
+      id,
+    ]
+  );
+  await query("INSERT INTO audit_events (entity_type, entity_id, action) VALUES ('employee',$1,'update')", [id]);
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+export async function deleteEmployeeAction(id: string): Promise<void> {
+  const actorEmail = await requireSessionEmail();
+  // timesheet_entries rows cascade-delete per the FK's ON DELETE CASCADE.
+  await query("DELETE FROM employees WHERE id=$1", [id]);
+  await query("INSERT INTO audit_events (entity_type, entity_id, action, actor) VALUES ('employee',$1,'delete',$2)", [
+    id,
+    actorEmail,
+  ]);
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+// Saves one week's worth of hours for one project in a single submit. Form
+// fields are named `hours__<employeeId>__<YYYY-MM-DD>`; a blank or zero
+// value deletes any existing row for that (employee, project, date) rather
+// than storing a zero, so the grid stays an accurate record of days
+// actually worked.
+export async function saveTimesheetWeekAction(projectId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const upserts: { employeeId: string; date: string; hours: number }[] = [];
+  const deletes: { employeeId: string; date: string }[] = [];
+
+  for (const [key, rawValue] of formData.entries()) {
+    const match = /^hours__([0-9a-f-]+)__(\d{4}-\d{2}-\d{2})$/.exec(key);
+    if (!match) continue;
+    const [, employeeId, date] = match;
+    const hours = Number(String(rawValue).trim());
+    if (!rawValue || String(rawValue).trim() === "" || !Number.isFinite(hours) || hours <= 0) {
+      deletes.push({ employeeId, date });
+    } else {
+      upserts.push({ employeeId, date, hours });
+    }
+  }
+
+  for (const u of upserts) {
+    await query(
+      `INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (employee_id, project_id, work_date)
+       DO UPDATE SET hours_worked = $4, updated_at = now()`,
+      [u.employeeId, projectId, u.date, u.hours]
+    );
+  }
+  for (const d of deletes) {
+    await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
+      d.employeeId,
+      projectId,
+      d.date,
+    ]);
+  }
+
+  revalidatePath("/employees");
+  redirect(`/employees?tab=timesheet&project=${projectId}&week=${String(formData.get("week_start") || "")}`);
+}
+
 // ---- Project <-> Contacts/Suppliers links ----
 
 export async function linkContactToProjectAction(projectId: string, formData: FormData): Promise<void> {

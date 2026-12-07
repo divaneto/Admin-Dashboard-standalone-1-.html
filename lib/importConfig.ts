@@ -65,6 +65,19 @@ export const IMPORT_ENTITIES: Record<string, ImportEntityDef> = {
       { key: "follow_up_date", label: "Follow-up", kind: "date" },
     ],
   },
+  employee: {
+    entity: "employee",
+    table: "employees",
+    listPath: "/employees",
+    dedupeKeys: ["full_name", "email"],
+    fields: [
+      { key: "full_name", label: "Full name", kind: "text", required: true },
+      { key: "role", label: "Role", kind: "text" },
+      { key: "phone", label: "Phone", kind: "text" },
+      { key: "email", label: "Email", kind: "text" },
+      { key: "notes", label: "Notes", kind: "text" },
+    ],
+  },
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
