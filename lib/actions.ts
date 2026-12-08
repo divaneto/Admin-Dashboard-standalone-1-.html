@@ -445,19 +445,26 @@ export async function saveTimesheetWeekAction(formData: FormData): Promise<void>
   }
 
   for (const cell of cells.values()) {
+    // "" isn't a valid uuid literal for Postgres to compare against, so
+    // every empty-project cell (i.e. nearly every untouched day) must be
+    // normalized to null before it ever reaches a query.
+    const projectId = cell.projectId || null;
+
     // Any other project's row for this employee/day is stale now that
     // this day's single project choice has been (re)set — remove it so a
     // day never ends up attributed to two jobs at once.
     await query(
       "DELETE FROM timesheet_entries WHERE employee_id=$1 AND work_date=$2 AND project_id IS DISTINCT FROM $3",
-      [cell.employeeId, cell.date, cell.projectId || null]
+      [cell.employeeId, cell.date, projectId]
     );
-    if (!cell.projectId || cell.hours <= 0) {
-      await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
-        cell.employeeId,
-        cell.projectId,
-        cell.date,
-      ]);
+    if (!projectId || cell.hours <= 0) {
+      if (projectId) {
+        await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
+          cell.employeeId,
+          projectId,
+          cell.date,
+        ]);
+      }
       continue;
     }
     await query(
@@ -465,7 +472,7 @@ export async function saveTimesheetWeekAction(formData: FormData): Promise<void>
        VALUES ($1,$2,$3,$4)
        ON CONFLICT (employee_id, project_id, work_date)
        DO UPDATE SET hours_worked = $4, updated_at = now()`,
-      [cell.employeeId, cell.projectId, cell.date, cell.hours]
+      [cell.employeeId, projectId, cell.date, cell.hours]
     );
   }
 

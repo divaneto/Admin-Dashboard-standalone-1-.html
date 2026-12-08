@@ -492,6 +492,48 @@ describe("lib/actions", () => {
       expect(afterSwitch[0].project_id).toBe(projectB);
     });
 
+    // Regression test for a real production bug: the real browser form
+    // submits every day's project/hours fields, including blank ones for
+    // every day the owner didn't touch, as empty strings — not just the
+    // keys a test happens to set. Hand-built FormData that only includes
+    // the "interesting" keys (as every other case above does) can't catch
+    // a bug that only fires when an empty-string field is actually
+    // present, so this test deliberately includes all 7 days exactly as a
+    // real weekly grid submission would.
+    it("saveTimesheetWeekAction handles a full week submission with every day's fields present, most left blank", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Full-week Worker') RETURNING id"
+      );
+      const weekDates = [
+        "2026-11-02",
+        "2026-11-03",
+        "2026-11-04",
+        "2026-11-05",
+        "2026-11-06",
+        "2026-11-07",
+        "2026-11-08",
+      ];
+      const values: Record<string, string> = { week_start: weekDates[0] };
+      for (const date of weekDates) {
+        values[`project__${employee!.id}__${date}`] = "";
+        values[`hours__${employee!.id}__${date}`] = "";
+      }
+      values[`project__${employee!.id}__${weekDates[0]}`] = projectId;
+      values[`hours__${employee!.id}__${weekDates[0]}`] = "8";
+
+      await captureRedirect(saveTimesheetWeekAction(fd(values)));
+
+      const logged = await query<{ work_date: string; hours_worked: string }>(
+        "SELECT work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE employee_id=$1",
+        [employee!.id]
+      );
+      expect(logged).toHaveLength(1);
+      expect(logged[0].work_date.slice(0, 10)).toBe(weekDates[0]);
+      expect(Number(logged[0].hours_worked)).toBe(8);
+    });
+
     it("on-site headcount for a project/day counts distinct employees only", async () => {
       await loginAsOwner();
       const projectId = await makeProject();
