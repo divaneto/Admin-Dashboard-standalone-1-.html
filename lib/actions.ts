@@ -519,6 +519,27 @@ export async function unlinkEmployeeFromProjectAction(projectId: string, employe
   revalidatePath(`/projects/${projectId}`);
 }
 
+// Same project_employees link, managed from the Employees roster side
+// instead of the project side (stays on /employees rather than redirecting
+// to a project).
+export async function linkProjectToEmployeeAction(employeeId: string, formData: FormData): Promise<void> {
+  await requireSession();
+  const projectId = String(formData.get("project_id") || "");
+  if (!projectId) throw new Error("Project is required");
+  await query(
+    "INSERT INTO project_employees (project_id, employee_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+    [projectId, employeeId]
+  );
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+export async function unlinkProjectFromEmployeeAction(employeeId: string, projectId: string): Promise<void> {
+  await requireSession();
+  await query("DELETE FROM project_employees WHERE project_id=$1 AND employee_id=$2", [projectId, employeeId]);
+  revalidatePath("/employees");
+}
+
 // ---- Templates & Branding ----
 
 export async function useTemplateAction(templateId: string, projectId: string): Promise<void> {

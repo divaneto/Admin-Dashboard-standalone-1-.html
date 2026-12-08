@@ -23,6 +23,8 @@ import {
   saveTimesheetWeekAction,
   linkEmployeeToProjectAction,
   unlinkEmployeeFromProjectAction,
+  linkProjectToEmployeeAction,
+  unlinkProjectFromEmployeeAction,
   linkContactToProjectAction,
   unlinkContactFromProjectAction,
   linkSupplierToProjectAction,
@@ -502,6 +504,44 @@ describe("lib/actions", () => {
       await captureRedirect(deleteEmployeeAction(employee!.id));
       expect(await queryOne("SELECT 1 FROM projects WHERE id=$1", [projectId])).not.toBeNull();
       expect(await queryOne("SELECT 1 FROM project_employees WHERE employee_id=$1", [employee!.id])).toBeNull();
+    });
+
+    it("links and unlinks a project to an employee from the Employees-roster side (same table, reverse direction)", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Multi-project Employee') RETURNING id"
+      );
+      await captureRedirect(linkProjectToEmployeeAction(employee!.id, fd({ project_id: projectId })));
+      expect(
+        await queryOne("SELECT 1 FROM project_employees WHERE project_id=$1 AND employee_id=$2", [
+          projectId,
+          employee!.id,
+        ])
+      ).not.toBeNull();
+
+      await unlinkProjectFromEmployeeAction(employee!.id, projectId);
+      expect(
+        await queryOne("SELECT 1 FROM project_employees WHERE project_id=$1 AND employee_id=$2", [
+          projectId,
+          employee!.id,
+        ])
+      ).toBeNull();
+    });
+
+    it("links the same employee to multiple projects", async () => {
+      await loginAsOwner();
+      const projectA = await makeProject("Project A");
+      const projectB = await makeProject("Project B");
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Busy Employee') RETURNING id"
+      );
+      await captureRedirect(linkProjectToEmployeeAction(employee!.id, fd({ project_id: projectA })));
+      await captureRedirect(linkProjectToEmployeeAction(employee!.id, fd({ project_id: projectB })));
+      const links = await query("SELECT project_id FROM project_employees WHERE employee_id=$1 ORDER BY project_id", [
+        employee!.id,
+      ]);
+      expect(links).toHaveLength(2);
     });
   });
 

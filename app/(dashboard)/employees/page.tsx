@@ -5,9 +5,12 @@ import {
   updateEmployeeAction,
   deleteEmployeeAction,
   saveTimesheetWeekAction,
+  linkProjectToEmployeeAction,
+  unlinkProjectFromEmployeeAction,
 } from "@/lib/actions";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ImportButton } from "@/components/ImportButton";
+import { EmployeeProjectsManager } from "@/components/EmployeeProjectsManager";
 import { formatDateIE } from "@/lib/financials";
 
 function EmployeeFields({ defaults }: { defaults?: Record<string, string | boolean> }) {
@@ -73,6 +76,21 @@ export default async function EmployeesPage({
       )
     : allEmployees;
 
+  const allProjects = await query<{ id: string; project_name: string }>(
+    "SELECT id, project_name FROM projects ORDER BY project_name"
+  );
+  const allEmployeeProjectLinks = await query<{ employee_id: string; project_id: string; project_name: string }>(
+    `SELECT pe.employee_id, p.id AS project_id, p.project_name
+     FROM project_employees pe JOIN projects p ON p.id = pe.project_id
+     ORDER BY p.project_name`
+  );
+  const linkedProjectsByEmployee = new Map<string, { id: string; project_name: string }[]>();
+  for (const row of allEmployeeProjectLinks) {
+    const list = linkedProjectsByEmployee.get(row.employee_id) || [];
+    list.push({ id: row.project_id, project_name: row.project_name });
+    linkedProjectsByEmployee.set(row.employee_id, list);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -134,6 +152,16 @@ export default async function EmployeesPage({
                       </td>
                       <td className="py-2 text-right">
                         <div className="flex justify-end gap-2">
+                          <ModalTrigger buttonLabel="📁 Projects" buttonClassName="btn-secondary" title={`Projects — ${e.full_name}`}>
+                            <EmployeeProjectsManager
+                              linkedProjects={linkedProjectsByEmployee.get(e.id) || []}
+                              availableProjects={allProjects.filter(
+                                (p) => !(linkedProjectsByEmployee.get(e.id) || []).some((lp) => lp.id === p.id)
+                              )}
+                              linkAction={linkProjectToEmployeeAction.bind(null, e.id)}
+                              unlinkAction={unlinkProjectFromEmployeeAction.bind(null, e.id)}
+                            />
+                          </ModalTrigger>
                           <ModalTrigger buttonLabel="✎ Edit" buttonClassName="btn-secondary" title="Edit employee">
                             <form action={updateEmployeeAction.bind(null, e.id)} className="space-y-4">
                               <EmployeeFields
