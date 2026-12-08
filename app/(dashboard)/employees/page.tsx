@@ -51,10 +51,10 @@ function shortDayLabel(dateStr: string): string {
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string; project?: string; week?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string; week?: string }>;
 }) {
   await ensureSchema();
-  const { q = "", tab = "roster", project = "", week = "" } = await searchParams;
+  const { q = "", tab = "roster", week = "" } = await searchParams;
 
   const allEmployees = await query<{
     id: string;
@@ -106,7 +106,7 @@ export default async function EmployeesPage({
       </div>
 
       {tab === "timesheet" ? (
-        <TimesheetTab employees={allEmployees.filter((e) => e.active)} projectId={project} week={week} />
+        <TimesheetTab employees={allEmployees.filter((e) => e.active)} week={week} />
       ) : (
         <div className="card">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -197,31 +197,35 @@ export default async function EmployeesPage({
 
 async function TimesheetTab({
   employees,
-  projectId,
   week,
 }: {
   employees: { id: string; full_name: string }[];
-  projectId: string;
   week: string;
 }) {
   const projects = await query<{ id: string; project_name: string }>(
     "SELECT id, project_name FROM projects ORDER BY project_name"
   );
-  const activeProjectId = projectId || projects[0]?.id || "";
   const weekStart = mondayOf(week || new Date().toISOString().slice(0, 10));
   const weekDates = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStart, i));
   const prevWeek = addDaysISO(weekStart, -7);
   const nextWeek = addDaysISO(weekStart, 7);
 
-  const entries = activeProjectId
-    ? await query<{ employee_id: string; work_date: string; hours_worked: string }>(
-        "SELECT employee_id, work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE project_id=$1 AND work_date BETWEEN $2 AND $3",
-        [activeProjectId, weekStart, weekDates[6]]
-      )
-    : [];
-  const hoursByCell: Record<string, string> = {};
+  // Every entry for the week, whichever project it's on — a day's cell
+  // now carries its own project, so an employee can be on a different job
+  // each day of the same week.
+  const entries = await query<{ employee_id: string; project_id: string; work_date: string; hours_worked: string }>(
+    "SELECT employee_id, project_id, work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE work_date BETWEEN $1 AND $2",
+    [weekStart, weekDates[6]]
+  );
+  const cellByKey: Record<string, { project_id: string; hours_worked: string }> = {};
   for (const row of entries) {
-    hoursByCell[`${row.employee_id}__${row.work_date.slice(0, 10)}`] = row.hours_worked;
+    // If more than one project was ever logged for the same employee/day
+    // (possible before this per-day redesign), the grid can only show one
+    // — later rows win, which is fine since this is a rare legacy case.
+    cellByKey[`${row.employee_id}__${row.work_date.slice(0, 10)}`] = {
+      project_id: row.project_id,
+      hours_worked: row.hours_worked,
+    };
   }
 
   // Weekly payslip summary: total hours per employee across ALL projects
@@ -239,31 +243,16 @@ async function TimesheetTab({
     <div className="space-y-4">
       <div className="card">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="label">Project</label>
-              <form method="get" className="flex gap-2">
-                <input type="hidden" name="tab" value="timesheet" />
-                <input type="hidden" name="week" value={weekStart} />
-                <select name="project" defaultValue={activeProjectId} className="input">
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.project_name}</option>
-                  ))}
-                </select>
-                <button type="submit" className="btn-secondary">Go</button>
-              </form>
-            </div>
-            <div className="text-sm text-gray-600">
-              Week of <span className="font-medium">{formatDateIE(weekStart)}</span> – {formatDateIE(weekDates[6])}
-            </div>
+          <div className="text-sm text-gray-600">
+            Week of <span className="font-medium">{formatDateIE(weekStart)}</span> – {formatDateIE(weekDates[6])}
           </div>
           <div className="flex gap-2">
-            <a href={`?tab=timesheet&project=${activeProjectId}&week=${prevWeek}`} className="btn-secondary">← Previous week</a>
-            <a href={`?tab=timesheet&project=${activeProjectId}&week=${nextWeek}`} className="btn-secondary">Next week →</a>
+            <a href={`?tab=timesheet&week=${prevWeek}`} className="btn-secondary">← Previous week</a>
+            <a href={`?tab=timesheet&week=${nextWeek}`} className="btn-secondary">Next week →</a>
           </div>
         </div>
 
-        {!activeProjectId ? (
+        {projects.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
             Add a project first to log hours against it.
           </div>
@@ -272,10 +261,13 @@ async function TimesheetTab({
             No active employees yet — add one on the Roster tab.
           </div>
         ) : (
-          <form action={saveTimesheetWeekAction.bind(null, activeProjectId)}>
+          <form action={saveTimesheetWeekAction}>
             <input type="hidden" name="week_start" value={weekStart} />
+            <p className="mb-3 text-xs text-gray-500">
+              Pick a project for each day worked — the same employee can be on a different job on different days.
+            </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+              <table className="w-full min-w-[920px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
                     <th className="py-2 pr-2">Employee</th>
@@ -287,24 +279,39 @@ async function TimesheetTab({
                 </thead>
                 <tbody>
                   {employees.map((emp) => {
-                    const rowHours = weekDates.map((d) => Number(hoursByCell[`${emp.id}__${d}`] || 0));
-                    const rowTotal = rowHours.reduce((s, h) => s + h, 0);
+                    const rowCells = weekDates.map((d) => cellByKey[`${emp.id}__${d}`]);
+                    const rowTotal = rowCells.reduce((s, c) => s + (c ? Number(c.hours_worked) : 0), 0);
                     return (
                       <tr key={emp.id} className="border-b border-gray-100 last:border-0">
                         <td className="py-2 pr-2 font-medium">{emp.full_name}</td>
-                        {weekDates.map((d, i) => (
-                          <td key={d} className="px-1 py-1.5">
-                            <input
-                              type="number"
-                              step="0.25"
-                              min="0"
-                              max="24"
-                              name={`hours__${emp.id}__${d}`}
-                              defaultValue={rowHours[i] || ""}
-                              className="input w-16 text-center"
-                            />
-                          </td>
-                        ))}
+                        {weekDates.map((d, i) => {
+                          const cell = rowCells[i];
+                          return (
+                            <td key={d} className="px-1 py-1.5">
+                              <div className="flex flex-col gap-1">
+                                <select
+                                  name={`project__${emp.id}__${d}`}
+                                  defaultValue={cell?.project_id || ""}
+                                  className="input w-24 px-1 py-1 text-xs"
+                                >
+                                  <option value="">—</option>
+                                  {projects.map((p) => (
+                                    <option key={p.id} value={p.id}>{p.project_name}</option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  step="0.25"
+                                  min="0"
+                                  max="24"
+                                  name={`hours__${emp.id}__${d}`}
+                                  defaultValue={cell ? cell.hours_worked : ""}
+                                  className="input w-24 px-1 py-1 text-center text-xs"
+                                />
+                              </div>
+                            </td>
+                          );
+                        })}
                         <td className="py-2 pl-2 text-right font-medium">{rowTotal || "—"}</td>
                       </tr>
                     );

@@ -407,10 +407,11 @@ describe("lib/actions", () => {
 
       await captureRedirect(
         saveTimesheetWeekAction(
-          projectId,
           fd({
             week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: projectId,
             [`hours__${employee!.id}__2026-11-02`]: "8",
+            [`project__${employee!.id}__2026-11-03`]: projectId,
             [`hours__${employee!.id}__2026-11-03`]: "7.5",
           })
         )
@@ -427,10 +428,11 @@ describe("lib/actions", () => {
       // cleared must upsert the first and delete the second, not just add.
       await captureRedirect(
         saveTimesheetWeekAction(
-          projectId,
           fd({
             week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: projectId,
             [`hours__${employee!.id}__2026-11-02`]: "4",
+            [`project__${employee!.id}__2026-11-03`]: projectId,
             [`hours__${employee!.id}__2026-11-03`]: "",
           })
         )
@@ -442,6 +444,52 @@ describe("lib/actions", () => {
       expect(after).toHaveLength(1);
       expect(after[0].work_date.slice(0, 10)).toBe("2026-11-02");
       expect(Number(after[0].hours_worked)).toBe(4);
+    });
+
+    it("saveTimesheetWeekAction lets the same employee work a different project on a different day", async () => {
+      await loginAsOwner();
+      const projectA = await makeProject("Timesheet Project A");
+      const projectB = await makeProject("Timesheet Project B");
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('Multi-job Worker') RETURNING id"
+      );
+
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          fd({
+            week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: projectA,
+            [`hours__${employee!.id}__2026-11-02`]: "8",
+            [`project__${employee!.id}__2026-11-03`]: projectB,
+            [`hours__${employee!.id}__2026-11-03`]: "6",
+          })
+        )
+      );
+      const logged = await query<{ project_id: string; work_date: string; hours_worked: string }>(
+        "SELECT project_id, work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE employee_id=$1 ORDER BY work_date",
+        [employee!.id]
+      );
+      expect(logged).toHaveLength(2);
+      expect(logged[0].project_id).toBe(projectA);
+      expect(logged[1].project_id).toBe(projectB);
+
+      // Switching the same day from one project to another must move the
+      // entry, not create a second one for that day.
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          fd({
+            week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: projectB,
+            [`hours__${employee!.id}__2026-11-02`]: "8",
+          })
+        )
+      );
+      const afterSwitch = await query<{ project_id: string }>(
+        "SELECT project_id FROM timesheet_entries WHERE employee_id=$1 AND work_date='2026-11-02'",
+        [employee!.id]
+      );
+      expect(afterSwitch).toHaveLength(1);
+      expect(afterSwitch[0].project_id).toBe(projectB);
     });
 
     it("on-site headcount for a project/day counts distinct employees only", async () => {

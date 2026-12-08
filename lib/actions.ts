@@ -420,47 +420,57 @@ export async function deleteEmployeeAction(id: string): Promise<void> {
   redirect("/employees");
 }
 
-// Saves one week's worth of hours for one project in a single submit. Form
-// fields are named `hours__<employeeId>__<YYYY-MM-DD>`; a blank or zero
-// value deletes any existing row for that (employee, project, date) rather
-// than storing a zero, so the grid stays an accurate record of days
-// actually worked.
-export async function saveTimesheetWeekAction(projectId: string, formData: FormData): Promise<void> {
+// Saves one week's worth of hours in a single submit. Each day is its own
+// (project, hours) pair per employee - fields are named
+// `project__<employeeId>__<YYYY-MM-DD>` and `hours__<employeeId>__<date>` -
+// so the same employee can be on a different job on different days of the
+// same week. A day with no project chosen, or blank/zero hours, deletes
+// any existing row(s) for that (employee, date) rather than storing a
+// zero or an orphaned entry, and switching a day's project away from a
+// previously-logged one removes that old row (one project per employee
+// per day, not a sum across several).
+export async function saveTimesheetWeekAction(formData: FormData): Promise<void> {
   await requireSession();
-  const upserts: { employeeId: string; date: string; hours: number }[] = [];
-  const deletes: { employeeId: string; date: string }[] = [];
+  const cells = new Map<string, { employeeId: string; date: string; projectId: string; hours: number }>();
 
   for (const [key, rawValue] of formData.entries()) {
-    const match = /^hours__([0-9a-f-]+)__(\d{4}-\d{2}-\d{2})$/.exec(key);
+    const match = /^(project|hours)__([0-9a-f-]+)__(\d{4}-\d{2}-\d{2})$/.exec(key);
     if (!match) continue;
-    const [, employeeId, date] = match;
-    const hours = Number(String(rawValue).trim());
-    if (!rawValue || String(rawValue).trim() === "" || !Number.isFinite(hours) || hours <= 0) {
-      deletes.push({ employeeId, date });
-    } else {
-      upserts.push({ employeeId, date, hours });
-    }
+    const [, field, employeeId, date] = match;
+    const cellKey = `${employeeId}__${date}`;
+    const cell = cells.get(cellKey) || { employeeId, date, projectId: "", hours: 0 };
+    if (field === "project") cell.projectId = String(rawValue).trim();
+    else cell.hours = Number(String(rawValue).trim()) || 0;
+    cells.set(cellKey, cell);
   }
 
-  for (const u of upserts) {
+  for (const cell of cells.values()) {
+    // Any other project's row for this employee/day is stale now that
+    // this day's single project choice has been (re)set — remove it so a
+    // day never ends up attributed to two jobs at once.
+    await query(
+      "DELETE FROM timesheet_entries WHERE employee_id=$1 AND work_date=$2 AND project_id IS DISTINCT FROM $3",
+      [cell.employeeId, cell.date, cell.projectId || null]
+    );
+    if (!cell.projectId || cell.hours <= 0) {
+      await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
+        cell.employeeId,
+        cell.projectId,
+        cell.date,
+      ]);
+      continue;
+    }
     await query(
       `INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked)
        VALUES ($1,$2,$3,$4)
        ON CONFLICT (employee_id, project_id, work_date)
        DO UPDATE SET hours_worked = $4, updated_at = now()`,
-      [u.employeeId, projectId, u.date, u.hours]
+      [cell.employeeId, cell.projectId, cell.date, cell.hours]
     );
-  }
-  for (const d of deletes) {
-    await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
-      d.employeeId,
-      projectId,
-      d.date,
-    ]);
   }
 
   revalidatePath("/employees");
-  redirect(`/employees?tab=timesheet&project=${projectId}&week=${String(formData.get("week_start") || "")}`);
+  redirect(`/employees?tab=timesheet&week=${String(formData.get("week_start") || "")}`);
 }
 
 // ---- Project <-> Contacts/Suppliers links ----
