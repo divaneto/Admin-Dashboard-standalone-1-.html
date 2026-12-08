@@ -28,23 +28,15 @@ export async function GET(req: NextRequest) {
   const employees = await query<{ id: string; full_name: string }>(
     "SELECT id, full_name FROM employees WHERE active ORDER BY full_name"
   );
-  const entries = await query<{
-    employee_id: string;
-    project_name: string;
-    work_date: string;
-    hours_worked: string;
-  }>(
-    `SELECT t.employee_id, p.project_name, t.work_date::text AS work_date, t.hours_worked
-     FROM timesheet_entries t JOIN projects p ON p.id = t.project_id
-     WHERE t.work_date BETWEEN $1 AND $2`,
+  // Hours only — which project each day was worked on stays out of this
+  // export on purpose.
+  const entries = await query<{ employee_id: string; work_date: string; hours_worked: string }>(
+    "SELECT employee_id, work_date::text AS work_date, hours_worked FROM timesheet_entries WHERE work_date BETWEEN $1 AND $2",
     [weekStart, weekDates[6]]
   );
-  const cellByKey: Record<string, { project_name: string; hours_worked: string }> = {};
+  const hoursByCell: Record<string, string> = {};
   for (const row of entries) {
-    cellByKey[`${row.employee_id}__${row.work_date.slice(0, 10)}`] = {
-      project_name: row.project_name,
-      hours_worked: row.hours_worked,
-    };
+    hoursByCell[`${row.employee_id}__${row.work_date.slice(0, 10)}`] = row.hours_worked;
   }
 
   const dayLabels = weekDates.map((d) =>
@@ -57,9 +49,9 @@ export async function GET(req: NextRequest) {
     const row: Record<string, unknown> = { full_name: emp.full_name };
     let total = 0;
     weekDates.forEach((d, i) => {
-      const cell = cellByKey[`${emp.id}__${d}`];
-      row[`day${i}`] = cell ? `${cell.hours_worked} hrs – ${cell.project_name}` : "";
-      if (cell) total += Number(cell.hours_worked);
+      const hours = hoursByCell[`${emp.id}__${d}`];
+      row[`day${i}`] = hours || "";
+      if (hours) total += Number(hours);
     });
     row.total = total;
     return row;
