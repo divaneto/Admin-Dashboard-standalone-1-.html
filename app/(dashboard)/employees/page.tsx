@@ -246,9 +246,10 @@ async function TimesheetTab({
           <div className="text-sm text-gray-600">
             Week of <span className="font-medium">{formatDateIE(weekStart)}</span> – {formatDateIE(weekDates[6])}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <a href={`?tab=timesheet&week=${prevWeek}`} className="btn-secondary">← Previous week</a>
             <a href={`?tab=timesheet&week=${nextWeek}`} className="btn-secondary">Next week →</a>
+            <a href={`/api/export/timesheet?week=${weekStart}`} className="btn-secondary">⬇ Export week</a>
           </div>
         </div>
 
@@ -267,10 +268,10 @@ async function TimesheetTab({
               Pick a project for each day worked — the same employee can be on a different job on different days.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-sm">
+              <table className="w-full min-w-[1040px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
-                    <th className="py-2 pr-2">Employee</th>
+                    <th className="w-40 min-w-[140px] py-2 pr-2">Employee</th>
                     {weekDates.map((d) => (
                       <th key={d} className="px-1 py-2 text-center">{shortDayLabel(d)}</th>
                     ))}
@@ -283,7 +284,7 @@ async function TimesheetTab({
                     const rowTotal = rowCells.reduce((s, c) => s + (c ? Number(c.hours_worked) : 0), 0);
                     return (
                       <tr key={emp.id} className="border-b border-gray-100 last:border-0">
-                        <td className="py-2 pr-2 font-medium">{emp.full_name}</td>
+                        <td className="w-40 min-w-[140px] whitespace-nowrap py-2 pr-2 font-medium">{emp.full_name}</td>
                         {weekDates.map((d, i) => {
                           const cell = rowCells[i];
                           return (
