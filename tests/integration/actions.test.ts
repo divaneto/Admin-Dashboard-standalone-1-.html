@@ -492,6 +492,49 @@ describe("lib/actions", () => {
       expect(afterSwitch[0].project_id).toBe(projectB);
     });
 
+    it("saveTimesheetWeekAction logs hours against no project when a job isn't in the CRM yet", async () => {
+      await loginAsOwner();
+      const projectId = await makeProject();
+      const employee = await queryOne<{ id: string }>(
+        "INSERT INTO employees (full_name) VALUES ('No-project Worker') RETURNING id"
+      );
+
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          fd({
+            week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: "",
+            [`hours__${employee!.id}__2026-11-02`]: "8",
+          })
+        )
+      );
+      const logged = await query<{ project_id: string | null; hours_worked: string }>(
+        "SELECT project_id, hours_worked FROM timesheet_entries WHERE employee_id=$1 AND work_date='2026-11-02'",
+        [employee!.id]
+      );
+      expect(logged).toHaveLength(1);
+      expect(logged[0].project_id).toBeNull();
+      expect(Number(logged[0].hours_worked)).toBe(8);
+
+      // Assigning a project to that same day later must update the row,
+      // not add a second one for the day.
+      await captureRedirect(
+        saveTimesheetWeekAction(
+          fd({
+            week_start: "2026-11-02",
+            [`project__${employee!.id}__2026-11-02`]: projectId,
+            [`hours__${employee!.id}__2026-11-02`]: "8",
+          })
+        )
+      );
+      const afterAssign = await query<{ project_id: string | null }>(
+        "SELECT project_id FROM timesheet_entries WHERE employee_id=$1 AND work_date='2026-11-02'",
+        [employee!.id]
+      );
+      expect(afterAssign).toHaveLength(1);
+      expect(afterAssign[0].project_id).toBe(projectId);
+    });
+
     // Regression test for a real production bug: the real browser form
     // submits every day's project/hours fields, including blank ones for
     // every day the owner didn't touch, as empty strings — not just the
@@ -540,16 +583,17 @@ describe("lib/actions", () => {
       const otherProjectId = await makeProject("Other Project");
       const a = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('A') RETURNING id");
       const b = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('B') RETURNING id");
+      const c = await queryOne<{ id: string }>("INSERT INTO employees (full_name) VALUES ('C') RETURNING id");
 
       await query(
         "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,CURRENT_DATE,8), ($3,$2,CURRENT_DATE,4)",
         [a!.id, projectId, b!.id]
       );
-      // A different project's hours today, and this project's hours on a
-      // different day, must not be counted.
+      // A different employee's hours on a different project today, and
+      // this project's hours on a different day, must not be counted.
       await query(
         "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,CURRENT_DATE,8)",
-        [a!.id, otherProjectId]
+        [c!.id, otherProjectId]
       );
       await query(
         "INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked) VALUES ($1,$2,'2020-01-01',8)",

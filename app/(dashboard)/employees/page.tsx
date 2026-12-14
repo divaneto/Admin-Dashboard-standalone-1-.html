@@ -266,6 +266,7 @@ async function TimesheetTab({
             <input type="hidden" name="week_start" value={weekStart} />
             <p className="mb-3 text-xs text-gray-500">
               Pick a project for each day worked — the same employee can be on a different job on different days.
+              Leave it on "No project" and just enter hours if the job isn't in the CRM yet (or never will be).
             </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1040px] text-sm">
@@ -295,7 +296,7 @@ async function TimesheetTab({
                                   defaultValue={cell?.project_id || ""}
                                   className="input w-24 px-1 py-1 text-xs"
                                 >
-                                  <option value="">—</option>
+                                  <option value="">No project</option>
                                   {projects.map((p) => (
                                     <option key={p.id} value={p.id}>{p.project_name}</option>
                                   ))}

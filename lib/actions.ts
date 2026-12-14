@@ -445,33 +445,26 @@ export async function saveTimesheetWeekAction(formData: FormData): Promise<void>
   }
 
   for (const cell of cells.values()) {
-    // "" isn't a valid uuid literal for Postgres to compare against, so
-    // every empty-project cell (i.e. nearly every untouched day) must be
-    // normalized to null before it ever reaches a query.
+    // "" isn't a valid uuid literal for Postgres to compare against, and a
+    // day with no project chosen yet (e.g. a job not entered into the CRM
+    // yet, or one that never will be) is a legitimate state, not an error —
+    // hours still get logged, just with project_id left null.
     const projectId = cell.projectId || null;
 
-    // Any other project's row for this employee/day is stale now that
-    // this day's single project choice has been (re)set — remove it so a
-    // day never ends up attributed to two jobs at once.
-    await query(
-      "DELETE FROM timesheet_entries WHERE employee_id=$1 AND work_date=$2 AND project_id IS DISTINCT FROM $3",
-      [cell.employeeId, cell.date, projectId]
-    );
-    if (!projectId || cell.hours <= 0) {
-      if (projectId) {
-        await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND project_id=$2 AND work_date=$3", [
-          cell.employeeId,
-          projectId,
-          cell.date,
-        ]);
-      }
+    if (cell.hours <= 0) {
+      await query("DELETE FROM timesheet_entries WHERE employee_id=$1 AND work_date=$2", [
+        cell.employeeId,
+        cell.date,
+      ]);
       continue;
     }
+    // One row per employee per day: switching a day's project (or clearing
+    // it to none) updates that same row rather than creating a second one.
     await query(
       `INSERT INTO timesheet_entries (employee_id, project_id, work_date, hours_worked)
        VALUES ($1,$2,$3,$4)
-       ON CONFLICT (employee_id, project_id, work_date)
-       DO UPDATE SET hours_worked = $4, updated_at = now()`,
+       ON CONFLICT (employee_id, work_date)
+       DO UPDATE SET project_id = $2, hours_worked = $4, updated_at = now()`,
       [cell.employeeId, projectId, cell.date, cell.hours]
     );
   }
